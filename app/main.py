@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from app.api import api_router
 from app.db.session import init_db
@@ -29,6 +30,11 @@ app.add_middleware(
 
 # Rutas de la API REST
 app.include_router(api_router, prefix="/api")
+
+# Página pública de política de privacidad (requerida por Google OAuth)
+@app.get("/privacidad", include_in_schema=False)
+def privacy_policy():
+    return FileResponse("privacidad.html", media_type="text/html")
 
 # Montaje de archivos estáticos del frontend
 app.mount("/css", StaticFiles(directory="css"), name="css")
