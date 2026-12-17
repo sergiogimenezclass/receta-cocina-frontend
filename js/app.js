@@ -4,6 +4,7 @@ import { LibraryComponent } from './components/library.js';
 import { PlannerComponent } from './components/planner.js';
 import { SettingsComponent } from './components/settings.js';
 import { PwaInstallComponent } from './components/pwa-install.js';
+import { AuthComponent } from './components/auth.js';
 
 class App {
   constructor() {
@@ -12,6 +13,7 @@ class App {
     this.planner = new PlannerComponent('planner');
     this.settings = new SettingsComponent('settings');
     this.pwaInstall = new PwaInstallComponent('pwa-install-container');
+    this.auth = new AuthComponent('auth-container');
     
     this.currentTab = 'assembler';
   }
@@ -23,6 +25,7 @@ class App {
     await this.planner.init();
     await this.settings.init();
     this.pwaInstall.render();
+    await this.auth.init();
 
     this.bindEvents();
     this.initServiceWorker();

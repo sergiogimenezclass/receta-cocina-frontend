@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'antirecetario-shell-v2';
+const SHELL_CACHE = 'antirecetario-shell-v3';
 const IMAGE_CACHE = 'antirecetario-images-v1';
 
 // Recursos esenciales para carga inmediata en 0 ms
@@ -51,6 +51,11 @@ self.addEventListener('activate', (event) => {
 // 3. Interceptación de peticiones (Fetch)
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
+
+  // Dejar pasar peticiones cross-origin (ej. Google Identity Services / avatares)
+  if (url.origin !== self.location.origin) {
+    return;
+  }
 
   // A. Peticiones de API (/api/...): Network Only (no cachear peticiones dinámicas de IA o CRUD)
   if (url.pathname.startsWith('/api/')) {
