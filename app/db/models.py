@@ -31,10 +31,22 @@ class CatalogPlate(SQLModel, table=True):
     lote_id: str = Field(default="", index=True)
     lote_tema: str = Field(default="")
 
+class User(SQLModel, table=True):
+    __tablename__ = "users"
+
+    id: str = Field(primary_key=True)
+    google_sub: str = Field(unique=True, index=True)
+    email: str = Field(index=True)
+    nombre: str = Field(default="")
+    avatar_url: Optional[str] = Field(default=None)
+    created_at: str = Field(default="")
+    last_login_at: str = Field(default="")
+
 class UserPlate(SQLModel, table=True):
     __tablename__ = "user_plates"
 
     id: str = Field(primary_key=True)
+    user_id: Optional[str] = Field(default=None, index=True)
     nombre: str = Field(index=True)
     fecha_creacion: str = Field(index=True)
     modo: str = Field(default="caliente")

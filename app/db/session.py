@@ -1,4 +1,5 @@
 import os
+from sqlalchemy import text
 from sqlmodel import SQLModel, create_engine, Session
 from app.core.config import settings
 
@@ -13,8 +14,17 @@ engine = create_engine(
     connect_args={"check_same_thread": False}
 )
 
+def _run_lightweight_migrations():
+    """Agrega columnas nuevas en SQLite sin perder datos existentes."""
+    with engine.begin() as conn:
+        cols = conn.execute(text("PRAGMA table_info(user_plates)")).fetchall()
+        col_names = {row[1] for row in cols}
+        if cols and "user_id" not in col_names:
+            conn.execute(text("ALTER TABLE user_plates ADD COLUMN user_id VARCHAR"))
+
 def init_db():
     SQLModel.metadata.create_all(engine)
+    _run_lightweight_migrations()
     # Importar y ejecutar seed si la base está vacía
     from app.db.seed import seed_database
     with Session(engine) as session:

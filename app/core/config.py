@@ -11,6 +11,10 @@ class Settings(BaseSettings):
     DEBUG: bool = True
     DATABASE_URL: str = "sqlite:///data/antirecetario.db"
     RATE_LIMIT_DELAY_SECONDS: float = 1.0
+    GOOGLE_CLIENT_ID: str = ""
+    JWT_SECRET_KEY: str = "antirecetario-dev-secret-change-in-prod"
+    SESSION_COOKIE_NAME: str = "antirecetario_session"
+    SESSION_MAX_AGE_SECONDS: int = 60 * 60 * 24 * 30  # 30 días
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -26,3 +30,9 @@ if not settings.DEEPSEEK_API_KEY and "DEEPSEEK_API_KEY" in os.environ:
 
 if not settings.GEMINI_API_KEY and "GEMINI_API_KEY" in os.environ:
     settings.GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
+
+if not settings.GOOGLE_CLIENT_ID and "GOOGLE_CLIENT_ID" in os.environ:
+    settings.GOOGLE_CLIENT_ID = os.environ["GOOGLE_CLIENT_ID"]
+
+if settings.JWT_SECRET_KEY == "antirecetario-dev-secret-change-in-prod" and "JWT_SECRET_KEY" in os.environ:
+    settings.JWT_SECRET_KEY = os.environ["JWT_SECRET_KEY"]
