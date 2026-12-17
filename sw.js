@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'antirecetario-shell-v3';
+const SHELL_CACHE = 'antirecetario-shell-v4';
 const IMAGE_CACHE = 'antirecetario-images-v1';
 
 // Recursos esenciales para carga inmediata en 0 ms
@@ -11,6 +11,7 @@ const PRECACHE_ASSETS = [
   './css/main.css',
   './css/components.css',
   './js/app.js',
+  './js/components/auth.js',
   './js/components/assembler.js',
   './js/components/library.js',
   './js/components/planner.js',
@@ -83,20 +84,24 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // C. App Shell (HTML, CSS, JS, Fuentes): Stale-While-Revalidate
-  // Devuelve la copia local en 0 ms y actualiza en segundo plano si hay red
+  // C. App Shell (HTML, CSS, JS): Network First con fallback a Cache
+  // Garantiza recibir actualizaciones al instante con red, manteniendo soporte offline
   event.respondWith(
     caches.open(SHELL_CACHE).then(async (cache) => {
-      const cachedResponse = await cache.match(event.request);
-      
-      const fetchPromise = fetch(event.request).then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200) {
+      try {
+        const networkResponse = await fetch(event.request);
+        if (networkResponse && networkResponse.status === 200 && event.request.method === 'GET') {
           cache.put(event.request, networkResponse.clone());
         }
         return networkResponse;
-      }).catch(() => null);
-
-      return cachedResponse || (await fetchPromise);
+      } catch (_) {
+        const cachedResponse = await cache.match(event.request);
+        if (cachedResponse) return cachedResponse;
+        if (event.request.mode === 'navigate') {
+          return cache.match('./index.html');
+        }
+        return new Response('', { status: 503, statusText: 'Offline' });
+      }
     })
   );
 });
