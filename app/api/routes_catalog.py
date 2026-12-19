@@ -3,8 +3,9 @@ from typing import List, Optional, Dict
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlmodel import Session, select
+from app.api.deps import require_current_user
 from app.db.session import get_session
-from app.db.models import CatalogPlate
+from app.db.models import CatalogPlate, User
 from app.services.matcher_service import matcher_service
 from app.schemas.plates import CatalogPlateRead
 from app.schemas.gemini import MatchResult, MatchedPlate
@@ -15,6 +16,7 @@ router = APIRouter(prefix="/catalog", tags=["Catálogo Maestro"])
 def list_catalog_plates(
     lote: Optional[str] = Query(None, description="Filtrar por lote (ej: lote_01)"),
     modo: Optional[str] = Query(None, description="Filtrar por modo (caliente | frio)"),
+    current_user: User = Depends(require_current_user),
     session: Session = Depends(get_session)
 ):
     query = select(CatalogPlate)
@@ -52,7 +54,11 @@ def list_catalog_plates(
     return results
 
 @router.get("/{plate_id}", response_model=CatalogPlateRead)
-def get_catalog_plate(plate_id: str, session: Session = Depends(get_session)):
+def get_catalog_plate(
+    plate_id: str,
+    current_user: User = Depends(require_current_user),
+    session: Session = Depends(get_session)
+):
     p = session.get(CatalogPlate, plate_id)
     if not p:
         raise HTTPException(status_code=404, detail="Plato no encontrado")
@@ -88,6 +94,7 @@ class MatchRequest(BaseModel):
 @router.post("/match", response_model=MatchResult)
 def match_catalog_plate(
     req: MatchRequest,
+    current_user: User = Depends(require_current_user),
     session: Session = Depends(get_session)
 ):
     res = matcher_service.find_best_match(session, req.selection, req.modo, req.threshold)

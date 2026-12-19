@@ -15,6 +15,20 @@ class Settings(BaseSettings):
     JWT_SECRET_KEY: str = "antirecetario-dev-secret-change-in-prod"
     SESSION_COOKIE_NAME: str = "antirecetario_session"
     SESSION_MAX_AGE_SECONDS: int = 60 * 60 * 24 * 30  # 30 días
+    ALLOWED_ORIGINS: str = "https://antirrecetario.com.ar,https://test.antirrecetario.com.ar,https://recetas.studioia.dev"
+
+    def get_allowed_origins(self) -> list[str]:
+        origins = [o.strip() for o in self.ALLOWED_ORIGINS.split(",") if o.strip()]
+        if self.DEBUG:
+            for local_origin in (
+                "http://127.0.0.1:8001",
+                "http://localhost:8001",
+                "http://127.0.0.1:8002",
+                "http://localhost:8002",
+            ):
+                if local_origin not in origins:
+                    origins.append(local_origin)
+        return origins
 
     model_config = SettingsConfigDict(
         env_file=".env",

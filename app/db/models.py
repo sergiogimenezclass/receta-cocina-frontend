@@ -5,6 +5,7 @@ class Component(SQLModel, table=True):
     __tablename__ = "components"
 
     id: str = Field(primary_key=True)
+    user_id: Optional[str] = Field(default=None, index=True)
     nombre: str = Field(index=True)
     categoria: str = Field(index=True)  # Proteina, Carbohidrato, Vegetal, Grasa
     tags: str = Field(default="[]")     # JSON string de tags
@@ -63,6 +64,7 @@ class WeeklyPlanner(SQLModel, table=True):
     __tablename__ = "weekly_planner"
 
     id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: Optional[str] = Field(default=None, index=True)
     dia_semana: str = Field(index=True)  # lunes..domingo
     turno: str = Field(index=True)       # almuerzo | cena
     user_plate_id: Optional[str] = Field(default=None)

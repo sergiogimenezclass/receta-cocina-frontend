@@ -2,6 +2,8 @@ import json
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session
+from app.api.deps import require_current_user
+from app.db.models import User
 from app.db.session import get_session
 from app.services.plate_service import plate_service
 from app.schemas.plates import UserPlateCreate, UserPlateRead
@@ -9,8 +11,11 @@ from app.schemas.plates import UserPlateCreate, UserPlateRead
 router = APIRouter(prefix="/user-plates", tags=["Platos del Usuario"])
 
 @router.get("", response_model=List[UserPlateRead])
-def list_user_plates(session: Session = Depends(get_session)):
-    plates = plate_service.get_user_plates(session)
+def list_user_plates(
+    current_user: User = Depends(require_current_user),
+    session: Session = Depends(get_session)
+):
+    plates = plate_service.get_user_plates(session, user_id=current_user.id)
     results = []
     for p in plates:
         results.append(UserPlateRead(
@@ -32,9 +37,10 @@ def list_user_plates(session: Session = Depends(get_session)):
 @router.post("", response_model=UserPlateRead)
 def create_user_plate(
     plate_in: UserPlateCreate,
+    current_user: User = Depends(require_current_user),
     session: Session = Depends(get_session)
 ):
-    p = plate_service.create_user_plate(session, plate_in)
+    p = plate_service.create_user_plate(session, plate_in, user_id=current_user.id)
     return UserPlateRead(
         id=p.id,
         nombre=p.nombre,
@@ -51,8 +57,12 @@ def create_user_plate(
     )
 
 @router.delete("/{plate_id}")
-def delete_user_plate(plate_id: str, session: Session = Depends(get_session)):
-    success = plate_service.delete_user_plate(session, plate_id)
+def delete_user_plate(
+    plate_id: str,
+    current_user: User = Depends(require_current_user),
+    session: Session = Depends(get_session)
+):
+    success = plate_service.delete_user_plate(session, plate_id, user_id=current_user.id)
     if not success:
         raise HTTPException(status_code=404, detail="Plato no encontrado")
     return {"ok": True, "message": "Plato eliminado"}

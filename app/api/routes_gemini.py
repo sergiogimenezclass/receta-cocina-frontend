@@ -1,8 +1,10 @@
 from typing import Any, Dict, List
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import or_
 from sqlmodel import Session, select
+from app.api.deps import require_current_user
 from app.db.session import get_session
-from app.db.models import Component
+from app.db.models import Component, User
 from app.services.ai_service import ai_service
 from app.services.matcher_service import matcher_service
 from app.schemas.gemini import (
@@ -21,15 +23,20 @@ router = APIRouter(prefix="/gemini", tags=["Gemini AI / DeepSeek"])
 @router.post("/assemble", response_model=AssembleResponse)
 async def assemble_plate(
     req: AssembleRequest,
+    current_user: User = Depends(require_current_user),
     session: Session = Depends(get_session)
 ):
     """
     Endpoint unificado: recibe la frase en lenguaje natural, consulta al proveedor de IA
     (DeepSeek / Gemini), extrae los 4 cuadrantes y resuelve la coincidencia fotográfica
-    con el catálogo en una única llamada de red.
+    con el catálogo en una única llamada de red. Requiere sesión autenticada.
     """
-    # 1. Obtener lista de componentes para el prompt
-    components = session.exec(select(Component)).all()
+    # 1. Obtener lista de componentes base y personalizados del usuario autenticado
+    components = session.exec(
+        select(Component).where(
+            or_(Component.es_personalizado == False, Component.user_id == current_user.id)
+        )
+    ).all()
     comp_summary = [
         {"id": c.id, "nombre": c.nombre, "categoria": c.categoria}
         for c in components
@@ -127,6 +134,7 @@ async def assemble_plate(
 @router.post("/refine", response_model=RefineResponse)
 async def refine_steps(
     req: RefineRequest,
+    current_user: User = Depends(require_current_user),
     session: Session = Depends(get_session)
 ):
     """

@@ -17,10 +17,11 @@ engine = create_engine(
 def _run_lightweight_migrations():
     """Agrega columnas nuevas en SQLite sin perder datos existentes."""
     with engine.begin() as conn:
-        cols = conn.execute(text("PRAGMA table_info(user_plates)")).fetchall()
-        col_names = {row[1] for row in cols}
-        if cols and "user_id" not in col_names:
-            conn.execute(text("ALTER TABLE user_plates ADD COLUMN user_id VARCHAR"))
+        for table_name in ("user_plates", "weekly_planner", "components"):
+            cols = conn.execute(text(f"PRAGMA table_info({table_name})")).fetchall()
+            col_names = {row[1] for row in cols}
+            if cols and "user_id" not in col_names:
+                conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN user_id VARCHAR"))
 
 def init_db():
     SQLModel.metadata.create_all(engine)

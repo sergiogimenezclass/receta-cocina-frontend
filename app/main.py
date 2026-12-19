@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from app.api import api_router
+from app.core.config import settings
 from app.db.session import init_db
 
 @asynccontextmanager
@@ -19,13 +20,13 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# CORS para desarrollo local
+# CORS restringido explícitamente a orígenes autorizados
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.get_allowed_origins(),
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
 # Rutas de la API REST
