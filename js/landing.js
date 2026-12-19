@@ -14,12 +14,9 @@ function isIosDevice() {
   return /iphone|ipad|ipod/.test(ua) && !window.MSStream;
 }
 
-function isStandaloneMode() {
+function isIosStandaloneWebClip() {
   if (typeof window === 'undefined') return false;
-  return (
-    window.matchMedia('(display-mode: standalone)').matches ||
-    window.navigator.standalone === true
-  );
+  return window.navigator.standalone === true;
 }
 
 function updateInstallButtonsState() {
@@ -136,7 +133,7 @@ function registerServiceWorkerForInstall() {
 }
 
 function initLanding() {
-  if (isStandaloneMode()) {
+  if (isIosStandaloneWebClip()) {
     window.location.replace('/app');
     return;
   }

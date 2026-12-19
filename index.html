@@ -6,9 +6,9 @@
   <title>Antirecetario — Armá platos simples con lo que ya tenés en casa</title>
   <meta name="description" content="Armá comidas equilibradas en 4 cuadrantes con los ingredientes que tenés en tu heladera y cocinalas en 3 pasos simples. Instalala gratis en tu celular.">
 
-  <!-- Redirección inmediata si se abre desde el ícono instalado (seguro para iOS y accesos directos) -->
+  <!-- Redirección inmediata solo en WebClip instalado de Safari iOS (Android usa manifest.start_url = /app; evita falsos positivos en WebViews/in-app browsers) -->
   <script>
-    if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) {
+    if (window.navigator.standalone === true) {
       window.location.replace('/app');
     }
   </script>
