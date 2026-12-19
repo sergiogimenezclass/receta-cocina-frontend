@@ -11,6 +11,10 @@ export class PanelComponent {
     this.container = null;
     this.user = null;
     this.nutritionists = [];
+    this.generatedPhotos = [];
+    this.pendingPhotosCount = 0;
+    this.adminSubTab = 'nutritionists'; // 'nutritionists' | 'photos'
+    this.photoStatusFilter = 'pending'; // 'pending' | 'approved' | 'rejected'
     this.nutriSummary = null;
     this.loading = false;
   }
@@ -44,9 +48,20 @@ export class PanelComponent {
     this.loading = true;
     try {
       if (this.user.role === 'superadmin') {
-        const res = await fetch('/api/admin/nutritionists', { credentials: 'same-origin' });
-        if (res.ok) {
-          this.nutritionists = await res.json();
+        const [nutRes, photosRes, pendingRes] = await Promise.all([
+          fetch('/api/admin/nutritionists', { credentials: 'same-origin' }),
+          fetch(`/api/admin/generated-images?status=${this.photoStatusFilter}`, { credentials: 'same-origin' }),
+          fetch('/api/admin/generated-images?status=pending', { credentials: 'same-origin' }),
+        ]);
+        if (nutRes.ok) {
+          this.nutritionists = await nutRes.json();
+        }
+        if (photosRes.ok) {
+          this.generatedPhotos = await photosRes.json();
+        }
+        if (pendingRes.ok) {
+          const pendingList = await pendingRes.json();
+          this.pendingPhotosCount = Array.isArray(pendingList) ? pendingList.length : 0;
         }
       } else if (this.user.role === 'nutritionist') {
         const res = await fetch('/api/nutritionist/summary', { credentials: 'same-origin' });
@@ -145,10 +160,19 @@ export class PanelComponent {
         <div class="panel-header">
           <div>
             <h2>Panel de Administración</h2>
-            <p>Autorizá nutricionistas por correo de Google y definí su cupo máximo de pacientes e imágenes mensuales con IA.</p>
+            <p>Gestioná nutricionistas, cupos mensuales y revisá las fotos generadas con IA antes de incorporarlas al catálogo.</p>
+          </div>
+          <div class="panel-subtabs" role="tablist">
+            <button type="button" class="panel-subtab ${this.adminSubTab === 'nutritionists' ? 'active' : ''}" data-admin-subtab="nutritionists">
+              Nutricionistas (${totalNutris})
+            </button>
+            <button type="button" class="panel-subtab ${this.adminSubTab === 'photos' ? 'active' : ''}" data-admin-subtab="photos">
+              Fotos IA ${this.pendingPhotosCount > 0 ? `<span class="panel-count-badge">${this.pendingPhotosCount}</span>` : ''}
+            </button>
           </div>
         </div>
 
+        ${this.adminSubTab === 'photos' ? this._renderPhotoCurationSection() : `
         <div class="panel-stats-grid">
           <div class="panel-stat-card">
             <span class="panel-stat-label">Nutricionistas activos</span>
@@ -193,7 +217,125 @@ export class PanelComponent {
           <h3>Nutricionistas registrados (${totalNutris})</h3>
           <div class="panel-items-list">${rowsHtml}</div>
         </section>
+        `}
       </div>
+    `;
+  }
+
+  _renderPhotoCurationSection() {
+    const filterButtons = [
+      { key: 'pending', label: `Pendientes (${this.pendingPhotosCount})` },
+      { key: 'approved', label: 'Aprobadas' },
+      { key: 'rejected', label: 'Descartadas' },
+    ].map(f => `
+      <button type="button" class="panel-filter-pill ${this.photoStatusFilter === f.key ? 'active' : ''}" data-photo-filter="${f.key}">
+        ${f.label}
+      </button>
+    `).join('');
+
+    const cardsHtml = this.generatedPhotos.length === 0
+      ? `<div class="panel-empty">No hay fotos en esta vista (${this._escapeHtml(this.photoStatusFilter)}).</div>`
+      : this.generatedPhotos.map(item => {
+          const pasos = Array.isArray(item.ai_response?.pasos) ? item.ai_response.pasos : [];
+          const ingredients = Array.isArray(item.ai_response?.ingredients) ? item.ai_response.ingredients : [];
+          const isPending = item.review_status === 'pending';
+          const statusClass = item.review_status === 'approved' ? 'active' : (item.review_status === 'rejected' ? 'paused' : 'pending');
+          const statusLabel = item.review_status === 'approved'
+            ? `En catálogo (${item.approved_catalog_plate_id || ''})`
+            : (item.review_status === 'rejected' ? 'Descartada' : 'Pendiente');
+
+          return `
+            <article class="panel-item-card curation-card" data-log-id="${this._escapeHtml(item.id)}">
+              <div class="curation-layout">
+                <div class="curation-media">
+                  <img src="${this._escapeHtml(item.image_url)}" alt="${this._escapeHtml(item.plate_name)}" loading="lazy" />
+                  ${isPending ? `
+                    <label class="curation-batch-check">
+                      <input type="checkbox" class="curation-checkbox" value="${this._escapeHtml(item.id)}" />
+                      <span>Seleccionar para lote</span>
+                    </label>
+                  ` : ''}
+                </div>
+
+                <div class="curation-details">
+                  <div class="panel-item-top">
+                    <div class="panel-item-identity">
+                      <div class="panel-item-name">
+                        <span>${this._escapeHtml(item.plate_name)}</span>
+                        <span class="panel-status-pill ${statusClass}">${this._escapeHtml(statusLabel)}</span>
+                        <span class="panel-status-pill synced">${item.modo === 'frio' ? 'Frío' : 'Caliente'}</span>
+                      </div>
+                      <div class="panel-item-email">
+                        Generada por <strong>${this._escapeHtml(item.user_email)}</strong>
+                        ${item.nutritionist_email ? ` · Consultorio: ${this._escapeHtml(item.nutritionist_email)}` : ''}
+                      </div>
+                    </div>
+                  </div>
+
+                  ${item.user_prompt ? `
+                    <div class="curation-meta-block">
+                      <span class="curation-meta-label">Prompt del usuario</span>
+                      <p>&ldquo;${this._escapeHtml(item.user_prompt)}&rdquo;</p>
+                    </div>
+                  ` : ''}
+
+                  ${ingredients.length > 0 ? `
+                    <div class="curation-meta-block">
+                      <span class="curation-meta-label">Ingredientes / Cuadrantes</span>
+                      <p>${this._escapeHtml(ingredients.join(' · '))}</p>
+                    </div>
+                  ` : ''}
+
+                  ${pasos.length > 0 ? `
+                    <div class="curation-meta-block">
+                      <span class="curation-meta-label">Respuesta de la IA (3 pasos)</span>
+                      <ol class="curation-steps-list">
+                        ${pasos.map(step => `<li>${this._escapeHtml(step)}</li>`).join('')}
+                      </ol>
+                    </div>
+                  ` : ''}
+
+                  ${item.image_prompt ? `
+                    <details class="curation-prompt-details">
+                      <summary>Ver prompt fotográfico enviado al modelo</summary>
+                      <p>${this._escapeHtml(item.image_prompt)}</p>
+                    </details>
+                  ` : ''}
+
+                  ${isPending ? `
+                    <form class="curation-approve-form" data-form="approve-photo" data-id="${this._escapeHtml(item.id)}">
+                      <label>
+                        <span>Nombre para el catálogo</span>
+                        <input type="text" name="nombre" value="${this._escapeHtml(item.plate_name)}" required />
+                      </label>
+                      <div class="curation-actions-row">
+                        <button type="submit" class="btn btn-primary btn-sm">Aprobar y sumar al catálogo</button>
+                        <button type="button" class="btn btn-secondary btn-sm btn-danger-outline" data-action="reject-photo" data-id="${this._escapeHtml(item.id)}">Descartar</button>
+                      </div>
+                    </form>
+                  ` : ''}
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('');
+
+    return `
+      <section class="panel-card">
+        <div class="curation-toolbar">
+          <div class="curation-filters">${filterButtons}</div>
+          <div class="curation-batch-actions">
+            ${this.photoStatusFilter === 'pending' && this.generatedPhotos.length > 0 ? `
+              <button type="button" id="btnApproveSelectedBatch" class="btn btn-primary btn-sm">Aprobar seleccionadas en lote</button>
+            ` : ''}
+            <button type="button" id="btnExportApprovedCatalog" class="btn btn-secondary btn-sm">Exportar aprobadas (JSON)</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel-list-section">
+        <div class="panel-items-list">${cardsHtml}</div>
+      </section>
     `;
   }
 
@@ -309,6 +451,108 @@ export class PanelComponent {
 
   bindEvents() {
     if (!this.container) return;
+
+    // Superadmin: cambiar entre Nutricionistas y Fotos IA
+    this.container.querySelectorAll('button[data-admin-subtab]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        this.adminSubTab = btn.getAttribute('data-admin-subtab') || 'nutritionists';
+        await this.init(this.user);
+      });
+    });
+
+    // Superadmin: filtrar estado de fotos IA
+    this.container.querySelectorAll('button[data-photo-filter]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        this.photoStatusFilter = btn.getAttribute('data-photo-filter') || 'pending';
+        await this.init(this.user);
+      });
+    });
+
+    // Superadmin: aprobar foto individual
+    this.container.querySelectorAll('form[data-form="approve-photo"]').forEach((form) => {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = form.getAttribute('data-id');
+        const fd = new FormData(form);
+        const nombre = String(fd.get('nombre') || '').trim();
+        const res = await fetch(`/api/admin/generated-images/${id}/approve`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ nombre }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showToast(data.detail || 'No se pudo aprobar la foto', 'error');
+          return;
+        }
+        showToast(`Incorporada al catálogo como ${data.approved_catalog_plate_id}`, 'success');
+        await this.init(this.user);
+      });
+    });
+
+    // Superadmin: descartar foto individual
+    this.container.querySelectorAll('button[data-action="reject-photo"]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-id');
+        const res = await fetch(`/api/admin/generated-images/${id}/reject`, {
+          method: 'POST',
+          credentials: 'same-origin',
+        });
+        if (!res.ok) {
+          showToast('No se pudo descartar la foto', 'error');
+          return;
+        }
+        showToast('Foto descartada', 'info');
+        await this.init(this.user);
+      });
+    });
+
+    // Superadmin: aprobar seleccionadas en lote
+    const btnBatch = this.container.querySelector('#btnApproveSelectedBatch');
+    if (btnBatch) {
+      btnBatch.addEventListener('click', async () => {
+        const checked = Array.from(this.container.querySelectorAll('.curation-checkbox:checked')).map(el => el.value);
+        if (checked.length === 0) {
+          showToast('Marcá al menos una foto para aprobar en lote', 'warning');
+          return;
+        }
+        const res = await fetch('/api/admin/generated-images/approve-batch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ ids: checked }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showToast(data.detail || 'No se pudo aprobar el lote', 'error');
+          return;
+        }
+        showToast(`${data.approved_count} foto(s) sumadas al catálogo`, 'success');
+        await this.init(this.user);
+      });
+    }
+
+    // Superadmin: exportar fotos aprobadas a JSON
+    const btnExport = this.container.querySelector('#btnExportApprovedCatalog');
+    if (btnExport) {
+      btnExport.addEventListener('click', async () => {
+        const res = await fetch('/api/admin/generated-images/export-approved', { credentials: 'same-origin' });
+        if (!res.ok) {
+          showToast('No se pudo exportar el catálogo aprobado', 'error');
+          return;
+        }
+        const data = await res.json();
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `antirrecetario_curados_${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast(`Exportados ${data.total} platos aprobados`, 'success');
+      });
+    }
 
     // Superadmin: crear nutricionista
     const formNutri = this.container.querySelector('#formCreateNutritionist');

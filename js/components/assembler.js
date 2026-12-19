@@ -379,6 +379,14 @@ export class AssemblerComponent {
           plate_name: this.plateName || 'Plato casero equilibrado',
           ingredients,
           modo: this.plateMode || 'caliente',
+          user_prompt: this.autoQueryText || '',
+          ai_steps: Array.isArray(this.customSteps) ? this.customSteps.filter(Boolean) : [],
+          quadrants: {
+            Proteina: Array.isArray(this.selected.Proteina) ? this.selected.Proteina : [],
+            Carbohidrato: Array.isArray(this.selected.Carbohidrato) ? this.selected.Carbohidrato : [],
+            Vegetal: Array.isArray(this.selected.Vegetal) ? this.selected.Vegetal : [],
+            Grasa: Array.isArray(this.selected.Grasa) ? this.selected.Grasa : [],
+          },
         }),
       });
       const data = await res.json().catch(() => ({}));

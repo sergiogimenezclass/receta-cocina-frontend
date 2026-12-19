@@ -3261,4 +3261,225 @@ button.filter-cat-btn.active,
   }
 }
 
+/* --- CURACIÓN DE FOTOS IA (PANEL SUPERADMIN) --- */
+.panel-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.panel-subtabs {
+  display: inline-flex;
+  gap: 0.35rem;
+  background: #ede9e6;
+  border: 1px solid var(--border-color);
+  padding: 4px;
+  border-radius: 999px;
+}
+
+.panel-subtab {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 650;
+  padding: 0.42rem 0.9rem;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.panel-subtab.active {
+  background: #ffffff;
+  color: var(--text-primary);
+  box-shadow: 0 2px 6px rgba(28, 25, 23, 0.08);
+}
+
+.panel-count-badge {
+  background: #991b1b;
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 0.05rem 0.42rem;
+  border-radius: 999px;
+}
+
+.curation-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.curation-filters,
+.curation-batch-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.panel-filter-pill {
+  border: 1px solid var(--border-color);
+  background: #faf9f7;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 650;
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.panel-filter-pill.active {
+  background: var(--text-primary);
+  color: #ffffff;
+  border-color: var(--text-primary);
+}
+
+.curation-layout {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 1.1rem;
+  align-items: start;
+}
+
+.curation-media {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.curation-media img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 14px;
+  border: 1px solid var(--border-color);
+  background: #f2efeb;
+}
+
+.curation-batch-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.curation-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.curation-meta-block {
+  background: #f7f6f4;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 0.55rem 0.75rem;
+}
+
+.curation-meta-label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  margin-bottom: 0.25rem;
+}
+
+.curation-meta-block p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--text-primary);
+}
+
+.curation-steps-list {
+  margin: 0;
+  padding-left: 1.15rem;
+  font-size: 0.85rem;
+  color: var(--text-primary);
+}
+
+.curation-steps-list li {
+  margin-bottom: 0.2rem;
+}
+
+.curation-prompt-details {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.curation-prompt-details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.curation-prompt-details p {
+  margin: 0.4rem 0 0;
+  padding: 0.55rem 0.7rem;
+  background: #faf9f7;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.curation-approve-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.curation-approve-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.curation-approve-form input {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: #faf9f7;
+  font-family: inherit;
+  font-size: 0.9rem;
+}
+
+.curation-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 768px) {
+  .curation-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .curation-media img {
+    max-width: 240px;
+  }
+}
+
+
 

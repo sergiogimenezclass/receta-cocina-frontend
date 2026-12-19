@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'antirecetario-shell-v7';
+const SHELL_CACHE = 'antirecetario-shell-v8';
 const IMAGE_CACHE = 'antirecetario-images-v1';
 
 // Recursos esenciales SOLO de la aplicación PWA (/app), sin incluir la landing page
