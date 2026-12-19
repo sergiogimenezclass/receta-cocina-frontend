@@ -1532,7 +1532,7 @@ export class AssemblerComponent {
     if (steps.length > 0) {
       shareText += `Pasos de Preparación:\n` + steps.map((s, idx) => `${idx + 1}. ${s}`).join('\n') + `\n\n`;
     }
-    shareText += `Armado con Antirecetario 🍳`;
+    shareText += `Armado con Antirrecetario 🍳`;
 
     if (navigator.share) {
       try {

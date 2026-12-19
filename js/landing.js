@@ -70,7 +70,7 @@ function updateInstallButtonsState() {
       if (label) {
         label.textContent = 'App instalada · Abrir';
       }
-      btn.setAttribute('title', 'Antirecetario ya está instalada. Ir a la app.');
+      btn.setAttribute('title', 'Antirrecetario ya está instalada. Ir a la app.');
     }
   });
 }
@@ -84,7 +84,7 @@ function openInstallGuideModal() {
   dialog.removeAttribute('data-closing');
 
   if (isIosDevice()) {
-    title.textContent = 'Instalar Antirecetario en iPhone / iPad';
+    title.textContent = 'Instalar Antirrecetario en iPhone / iPad';
     body.innerHTML = `
       <p>En Safari podés instalar la app en 2 pasos (al abrir el ícono entra directo al constructor de platos):</p>
       <ol>
@@ -93,7 +93,7 @@ function openInstallGuideModal() {
       </ol>
     `;
   } else {
-    title.textContent = 'Instalar Antirecetario en tu dispositivo';
+    title.textContent = 'Instalar Antirrecetario en tu dispositivo';
     body.innerHTML = `
       <p>Si tu navegador no mostró el cuadro de instalación automático, podés instalarla desde el menú:</p>
       <ol>

@@ -81,7 +81,7 @@ Plato actualmente armado en la pantalla:
 - Modo actual: {current_context.get('modo', 'caliente')}
 NOTA DE AJUSTE INCREMENTAL: Si el usuario pide modificar algo, conserva los demás bloques y aplica el cambio."""
 
-        system_instruction = """Sos el motor inteligente de "Antirecetario", una aplicación de cocina minimalista, ultra práctica y rápida para el día a día.
+        system_instruction = """Sos el motor inteligente de "Antirrecetario", una aplicación de cocina minimalista, ultra práctica y rápida para el día a día.
 Tu objetivo es ayudar a alguien que tiene hambre, poco tiempo y cero ganas de complicarse la vida.
 
 REGLAS ESTRICTAS DE INTERPRETACIÓN:
@@ -133,7 +133,7 @@ Lo que el usuario tiene en casa / pide:
     ) -> Dict[str, Any]:
         names = ", ".join([f"{c.get('categoria', '')}: {c.get('nombre', '')}" for c in components_summary])
 
-        system_instruction = f"""Sos el asistente minimalista de cocina rápida de "Antirecetario".
+        system_instruction = f"""Sos el asistente minimalista de cocina rápida de "Antirrecetario".
 Tu misión es generar 3 pasos de cocina ultra simples, directos y telegráficos (máximo 1 o 2 oraciones por paso) para resolver la comida en minutos.
 Usá lenguaje cotidiano argentino con voseo (cortá, salteá, dorá, serví). Cero tecnicismos gastronómicos: no uses "filetear" para vegetales/palta (usá rodajas o láminas), ni "en cuñas" (usá gajos) ni "en pluma" (usá tiritas).
 Modo de preparación: {mode.upper()}.

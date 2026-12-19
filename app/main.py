@@ -13,9 +13,9 @@ async def lifespan(app: FastAPI):
     yield
 
 app = FastAPI(
-    title="Antirecetario API",
+    title="Antirrecetario API",
     version="2.0.0",
-    description="Backend FastAPI con SQLite, SQLModel y Gemini AI para Antirecetario",
+    description="Backend FastAPI con SQLite, SQLModel y Gemini AI para Antirrecetario",
     lifespan=lifespan
 )
 

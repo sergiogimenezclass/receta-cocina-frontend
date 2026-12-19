@@ -1,7 +1,7 @@
 {
   "id": "/app",
-  "name": "Antirecetario - Cocina Minimalista",
-  "short_name": "Antirecetario",
+  "name": "Antirrecetario - Cocina Minimalista",
+  "short_name": "Antirrecetario",
   "description": "Armá platos equilibrados en 4 cuadrantes con lo que tenés en casa.",
   "start_url": "/app",
   "scope": "/",

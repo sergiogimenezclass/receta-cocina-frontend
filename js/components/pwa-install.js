@@ -38,7 +38,7 @@ export class PwaInstallComponent {
       this.isInstalled = true;
       this.deferredPrompt = null;
       this.render();
-      console.log('🎉 [PWA]: Antirecetario instalado con éxito');
+      console.log('🎉 [PWA]: Antirrecetario instalado con éxito');
     });
   }
 
@@ -55,7 +55,7 @@ export class PwaInstallComponent {
     // Si hay un prompt diferido disponible (Android / Chrome / Edge)
     if (this.deferredPrompt) {
       container.innerHTML = `
-        <button id="btnPwaInstall" class="btn-pwa-install" aria-label="Instalar Antirecetario" title="Instalar Antirecetario como aplicación">
+        <button id="btnPwaInstall" class="btn-pwa-install" aria-label="Instalar Antirrecetario" title="Instalar Antirrecetario como aplicación">
           <span class="pwa-icon">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -115,7 +115,7 @@ export class PwaInstallComponent {
       modal.innerHTML = `
         <div class="modal-dialog pwa-ios-dialog">
           <div class="modal-header">
-            <h3>Instalar Antirecetario en iPhone</h3>
+            <h3>Instalar Antirrecetario en iPhone</h3>
             <button class="btn-close-modal" id="btnCloseIosModal">&times;</button>
           </div>
           <div class="pwa-ios-steps">

@@ -210,7 +210,7 @@ class GeminiService {
 NOTA DE AJUSTE INCREMENTAL: Si el usuario pide modificar algo (ej: "cambiame X por Y", "sumale Z", "hacelo frío"), conserva los demás bloques seleccionados y aplica únicamente el cambio solicitado.`;
     }
 
-    const systemInstruction = `Sos el motor inteligente de "Antirecetario", una aplicación de cocina minimalista, ultra práctica y rápida para el día a día.
+    const systemInstruction = `Sos el motor inteligente de "Antirrecetario", una aplicación de cocina minimalista, ultra práctica y rápida para el día a día.
 Tu objetivo es ayudar a alguien que tiene hambre, poco tiempo y cero ganas de complicarse la vida.
 
 REGLAS ESTRICTAS DE INTERPRETACIÓN:
@@ -302,7 +302,7 @@ Lo que el usuario tiene en casa / pide:
     // 2. Fallback a llamada directa en cliente si tiene API Key propia
     const names = selectedComponents.map(c => `${c.categoria}: ${c.nombre}`).join(', ');
 
-    const systemInstruction = `Sos el asistente minimalista de cocina rápida de "Antirecetario".
+    const systemInstruction = `Sos el asistente minimalista de cocina rápida de "Antirrecetario".
 Tu misión es generar 3 pasos de cocina ultra simples, directos y telegráficos (máximo 1 o 2 oraciones por paso) para resolver la comida en minutos.
 Usá lenguaje cotidiano argentino con voseo. Cero tecnicismos gastronómicos: no uses "filetear" para vegetales/palta (usá rodajas o láminas), ni "en cuñas" (usá gajos) ni "en pluma" (usá tiritas).
 Modo de preparación: ${mode.toUpperCase()}.

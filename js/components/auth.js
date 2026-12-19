@@ -2,7 +2,7 @@ import { showToast } from '../utils/toast.js';
 
 /**
  * AuthComponent: Gestiona el inicio de sesión con Google (Google Identity Services)
- * y el estado de sesión en la cabecera de Antirecetario.
+ * y el estado de sesión en la cabecera de Antirrecetario.
  */
 export class AuthComponent {
   constructor(containerId = 'auth-container') {
@@ -122,7 +122,7 @@ export class AuthComponent {
             </div>
             <button type="button" class="modal-dialog-close" id="btnCloseGoogleAuth" aria-label="Cerrar">&times;</button>
           </div>
-          <p class="auth-modal-desc">Ingresá con tu cuenta de Google para identificar tu sesión en Antirecetario.</p>
+          <p class="auth-modal-desc">Ingresá con tu cuenta de Google para identificar tu sesión en Antirrecetario.</p>
           <div id="googleSignInButtonSlot" class="google-signin-slot">
             <span class="auth-loading-text">Cargando botón de Google...</span>
           </div>
