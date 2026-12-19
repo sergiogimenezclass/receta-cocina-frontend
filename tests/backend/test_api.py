@@ -1,9 +1,10 @@
 import pytest
 from fastapi.testclient import TestClient
-from sqlmodel import Session, select
+from sqlmodel import Session
 from app.main import app
+from app.core.config import settings
 from app.db.session import engine, init_db
-from app.db.models import CatalogPlate, Component
+from app.services.auth_service import auth_service
 
 @pytest.fixture(scope="session", autouse=True)
 def setup_db():
@@ -11,7 +12,21 @@ def setup_db():
 
 @pytest.fixture
 def client():
-    return TestClient(app)
+    with Session(engine) as session:
+        user = auth_service.get_or_create_google_user(
+            session,
+            {
+                "sub": "google-sub-api-suite",
+                "email": "suite.api@antirrecetario.com.ar",
+                "name": "Usuario Suite API",
+                "picture": None
+            }
+        )
+        token = auth_service.create_session_token(user)
+
+    test_client = TestClient(app)
+    test_client.cookies.set(settings.SESSION_COOKIE_NAME, token)
+    return test_client
 
 def test_list_components(client):
     response = client.get("/api/components")
@@ -106,4 +121,3 @@ def test_gemini_refine_endpoint(client, monkeypatch):
     assert data["success"] is True
     assert data["titulo"] == "Plato de Prueba Reoptimizado"
     assert len(data["pasos"]) == 3
-
