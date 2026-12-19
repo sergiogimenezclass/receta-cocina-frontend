@@ -55,3 +55,37 @@ class NutritionistSummaryResponse(BaseModel):
     images_used_month: int
     images_remaining_month: int
     patients: List[PatientRead]
+
+class GeneratedPhotoReviewRead(BaseModel):
+    id: str
+    user_email: str
+    nutritionist_email: Optional[str] = None
+    month_key: str
+    plate_name: str
+    image_url: str
+    user_prompt: str
+    ai_response: dict
+    image_prompt: str
+    modo: str
+    proteina_id: Optional[str] = None
+    carbo_id: Optional[str] = None
+    vegetal_id: Optional[str] = None
+    vegetal_secundario_id: Optional[str] = None
+    grasa_id: Optional[str] = None
+    review_status: str
+    approved_catalog_plate_id: Optional[str] = None
+    reviewed_at: Optional[str] = None
+    created_at: str
+
+class ApprovePhotoRequest(BaseModel):
+    nombre: Optional[str] = Field(default=None, max_length=160)
+    descripcion: Optional[str] = Field(default=None, max_length=500)
+    modo: Optional[str] = None
+    proteina_id: Optional[str] = None
+    carbo_id: Optional[str] = None
+    vegetal_id: Optional[str] = None
+    vegetal_secundario_id: Optional[str] = None
+    grasa_id: Optional[str] = None
+
+class BatchApprovePhotosRequest(BaseModel):
+    ids: List[str] = Field(..., min_length=1)

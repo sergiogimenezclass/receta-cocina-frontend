@@ -1,14 +1,23 @@
+import json
 import re
 import uuid
 from datetime import datetime, timezone
-from typing import List
-from fastapi import APIRouter, Depends, HTTPException
+from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlmodel import Session, select
 from app.api.deps import require_superadmin
-from app.db.models import AuthorizedAccount, User
+from app.db.models import AuthorizedAccount, CatalogPlate, ImageGenerationLog, User
 from app.db.session import get_session
-from app.schemas.panel import NutritionistCreate, NutritionistRead, NutritionistUpdate
+from app.schemas.panel import (
+    ApprovePhotoRequest,
+    BatchApprovePhotosRequest,
+    GeneratedPhotoReviewRead,
+    NutritionistCreate,
+    NutritionistRead,
+    NutritionistUpdate,
+)
 from app.services.access_service import access_service, current_month_key, normalize_email
+from app.services.matcher_service import matcher_service
 
 router = APIRouter(prefix="/admin", tags=["Panel Superadmin"])
 
@@ -130,3 +139,230 @@ def delete_nutritionist(
     session.delete(acc)
     session.commit()
     return {"ok": True, "deleted_patients": len(patients)}
+
+# ==========================================================
+# COLA DE CURACIÓN DE FOTOS GENERADAS CON IA
+# ==========================================================
+
+def _serialize_generated_photo(log: ImageGenerationLog) -> GeneratedPhotoReviewRead:
+    ai_resp = {}
+    try:
+        ai_resp = json.loads(log.ai_response_json or "{}")
+    except Exception:
+        ai_resp = {}
+    return GeneratedPhotoReviewRead(
+        id=log.id,
+        user_email=log.user_email,
+        nutritionist_email=log.nutritionist_email,
+        month_key=log.month_key,
+        plate_name=log.plate_name,
+        image_url=log.image_url,
+        user_prompt=log.user_prompt or "",
+        ai_response=ai_resp,
+        image_prompt=log.image_prompt or "",
+        modo=log.modo or "caliente",
+        proteina_id=log.proteina_id,
+        carbo_id=log.carbo_id,
+        vegetal_id=log.vegetal_id,
+        vegetal_secundario_id=log.vegetal_secundario_id,
+        grasa_id=log.grasa_id,
+        review_status=log.review_status or "pending",
+        approved_catalog_plate_id=log.approved_catalog_plate_id,
+        reviewed_at=log.reviewed_at,
+        created_at=log.created_at,
+    )
+
+def _next_catalog_plate_id(session: Session) -> str:
+    existing_ids = session.exec(select(CatalogPlate.id)).all()
+    max_num = 308
+    for cid in existing_ids:
+        m = re.match(r"^plate_cat_(\d+)$", str(cid or ""))
+        if m:
+            num = int(m.group(1))
+            if num > max_num:
+                max_num = num
+    return f"plate_cat_{max_num + 1}"
+
+def _approve_single_log(
+    session: Session,
+    log: ImageGenerationLog,
+    overrides: Optional[ApprovePhotoRequest] = None,
+) -> CatalogPlate:
+    if log.review_status == "approved" and log.approved_catalog_plate_id:
+        existing_plate = session.get(CatalogPlate, log.approved_catalog_plate_id)
+        if existing_plate:
+            return existing_plate
+
+    ai_resp = {}
+    try:
+        ai_resp = json.loads(log.ai_response_json or "{}")
+    except Exception:
+        ai_resp = {}
+
+    nombre = (overrides.nombre.strip() if overrides and overrides.nombre else None) or log.plate_name or "Plato Curado IA"
+    modo = (overrides.modo.lower() if overrides and overrides.modo else None) or log.modo or "caliente"
+    if modo not in ("caliente", "frio"):
+        modo = "caliente"
+
+    proteina_id = overrides.proteina_id if overrides and overrides.proteina_id is not None else log.proteina_id
+    carbo_id = overrides.carbo_id if overrides and overrides.carbo_id is not None else log.carbo_id
+    vegetal_id = overrides.vegetal_id if overrides and overrides.vegetal_id is not None else log.vegetal_id
+    vegetal_sec_id = (
+        overrides.vegetal_secundario_id
+        if overrides and overrides.vegetal_secundario_id is not None
+        else log.vegetal_secundario_id
+    )
+    grasa_id = overrides.grasa_id if overrides and overrides.grasa_id is not None else log.grasa_id
+
+    pasos = ai_resp.get("pasos") or []
+    default_desc = " ".join(pasos[:2]) if pasos else (log.user_prompt or nombre)
+    descripcion = (overrides.descripcion.strip() if overrides and overrides.descripcion else None) or default_desc
+
+    ingredients = ai_resp.get("ingredients") or []
+    tags = [str(t).strip().lower() for t in ingredients if str(t).strip()]
+
+    new_plate_id = _next_catalog_plate_id(session)
+    plate = CatalogPlate(
+        id=new_plate_id,
+        cuadrante="curado_ia",
+        nombre=nombre,
+        modo=modo,
+        proteina_id=proteina_id or None,
+        carbo_id=carbo_id or None,
+        vegetal_id=vegetal_id or None,
+        vegetal_secundario_id=vegetal_sec_id or None,
+        grasa_id=grasa_id or None,
+        tiempo_min=20,
+        descripcion=descripcion,
+        prompt_cuadrante=log.image_prompt or "",
+        tags=json.dumps(tags, ensure_ascii=False),
+        imagen_url=log.image_url,
+        lote_id="lote_ia_curado",
+        lote_tema="Fotos generadas por usuarios y aprobadas",
+    )
+    session.add(plate)
+
+    log.plate_name = nombre
+    log.modo = modo
+    log.proteina_id = plate.proteina_id
+    log.carbo_id = plate.carbo_id
+    log.vegetal_id = plate.vegetal_id
+    log.vegetal_secundario_id = plate.vegetal_secundario_id
+    log.grasa_id = plate.grasa_id
+    log.review_status = "approved"
+    log.approved_catalog_plate_id = new_plate_id
+    log.reviewed_at = datetime.now(timezone.utc).isoformat()
+    session.add(log)
+    return plate
+
+@router.get("/generated-images", response_model=List[GeneratedPhotoReviewRead])
+def list_generated_images_for_review(
+    status: str = Query("pending", pattern="^(pending|approved|rejected|all)$"),
+    _admin: User = Depends(require_superadmin),
+    session: Session = Depends(get_session)
+):
+    stmt = select(ImageGenerationLog).order_by(ImageGenerationLog.created_at.desc())
+    if status != "all":
+        stmt = stmt.where(ImageGenerationLog.review_status == status)
+    logs = session.exec(stmt).all()
+    return [_serialize_generated_photo(lg) for lg in logs]
+
+@router.post("/generated-images/{log_id}/approve", response_model=GeneratedPhotoReviewRead)
+def approve_generated_image(
+    log_id: str,
+    payload: Optional[ApprovePhotoRequest] = None,
+    _admin: User = Depends(require_superadmin),
+    session: Session = Depends(get_session)
+):
+    log = session.get(ImageGenerationLog, log_id)
+    if not log:
+        raise HTTPException(status_code=404, detail="Registro de imagen no encontrado.")
+
+    _approve_single_log(session, log, payload)
+    session.commit()
+    session.refresh(log)
+    matcher_service.reload_cache(session)
+    return _serialize_generated_photo(log)
+
+@router.post("/generated-images/approve-batch")
+def approve_generated_images_batch(
+    payload: BatchApprovePhotosRequest,
+    _admin: User = Depends(require_superadmin),
+    session: Session = Depends(get_session)
+):
+    approved_ids = []
+    for log_id in payload.ids:
+        log = session.get(ImageGenerationLog, log_id)
+        if not log or log.review_status == "approved":
+            continue
+        plate = _approve_single_log(session, log, None)
+        approved_ids.append({"log_id": log.id, "catalog_plate_id": plate.id})
+
+    if approved_ids:
+        session.commit()
+        matcher_service.reload_cache(session)
+
+    return {"ok": True, "approved_count": len(approved_ids), "approved": approved_ids}
+
+@router.post("/generated-images/{log_id}/reject", response_model=GeneratedPhotoReviewRead)
+def reject_generated_image(
+    log_id: str,
+    _admin: User = Depends(require_superadmin),
+    session: Session = Depends(get_session)
+):
+    log = session.get(ImageGenerationLog, log_id)
+    if not log:
+        raise HTTPException(status_code=404, detail="Registro de imagen no encontrado.")
+
+    log.review_status = "rejected"
+    log.reviewed_at = datetime.now(timezone.utc).isoformat()
+    session.add(log)
+    session.commit()
+    session.refresh(log)
+    return _serialize_generated_photo(log)
+
+@router.get("/generated-images/export-approved")
+def export_approved_catalog_plates(
+    _admin: User = Depends(require_superadmin),
+    session: Session = Depends(get_session)
+):
+    logs = session.exec(
+        select(ImageGenerationLog)
+        .where(ImageGenerationLog.review_status == "approved")
+        .order_by(ImageGenerationLog.reviewed_at.asc())
+    ).all()
+
+    exported = []
+    for lg in logs:
+        if not lg.approved_catalog_plate_id:
+            continue
+        plate = session.get(CatalogPlate, lg.approved_catalog_plate_id)
+        if not plate:
+            continue
+        tags = []
+        try:
+            tags = json.loads(plate.tags or "[]")
+        except Exception:
+            tags = []
+        exported.append({
+            "id": plate.id,
+            "cuadrante": plate.cuadrante,
+            "nombre": plate.nombre,
+            "modo": plate.modo,
+            "proteina_id": plate.proteina_id,
+            "carbo_id": plate.carbo_id,
+            "vegetal_id": plate.vegetal_id,
+            "vegetal_secundario_id": plate.vegetal_secundario_id,
+            "grasa_id": plate.grasa_id,
+            "tiempo_min": plate.tiempo_min,
+            "descripcion": plate.descripcion,
+            "prompt_cuadrante": plate.prompt_cuadrante,
+            "tags": tags,
+            "imagen_url": plate.imagen_url,
+            "lote_id": plate.lote_id,
+            "lote_tema": plate.lote_tema,
+            "user_prompt_origen": lg.user_prompt,
+        })
+
+    return {"total": len(exported), "platos": exported}
+
