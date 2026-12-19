@@ -2,129 +2,281 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
-  <title>Antirecetario | Construcción Modular de Platos</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Antirecetario — Armá platos simples con lo que ya tenés en casa</title>
+  <meta name="description" content="Armá comidas equilibradas en 4 cuadrantes con los ingredientes que tenés en tu heladera y cocinalas en 3 pasos simples. Instalala gratis en tu celular.">
 
-  <!-- PWA Manifest & Mobile Metadata -->
-  <link rel="manifest" href="./manifest.webmanifest">
+  <!-- Redirección inmediata si se abre desde el ícono instalado (seguro para iOS y accesos directos) -->
+  <script>
+    if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) {
+      window.location.replace('/app');
+    }
+  </script>
+
+  <!-- PWA Manifest: start_url apunta a /app para que al instalarla nunca muestre esta landing -->
+  <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#493b31">
-  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Antirecetario">
-  
+
   <!-- Icons -->
-  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
-  <link rel="icon" type="image/png" sizes="192x192" href="./img/icons/icon-192.png">
-  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-  
-  <!-- CSS Stylesheets -->
-  <link rel="stylesheet" href="css/main.css?v=85">
-  <link rel="stylesheet" href="css/components.css?v=89">
-  <link rel="stylesheet" href="css/glassmorphism.css?v=84">
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="/img/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+
+  <link rel="stylesheet" href="/css/landing.css?v=1">
 </head>
 <body>
 
-  <div class="app-shell">
+  <header class="landing-header">
+    <div class="container landing-header-inner">
+      <a href="/" class="landing-brand" aria-label="Antirecetario inicio">
+        <svg width="28" height="28" viewBox="0 0 140 140" fill="none" aria-hidden="true">
+          <circle cx="70" cy="70" r="64" fill="#ffffff" stroke="#1c1917" stroke-width="6"/>
+          <path d="M 64 20 A 46 46 0 0 0 24 60 L 64 60 Z" fill="#1c1917"/>
+          <path d="M 76 60 L 116 60 A 46 46 0 0 0 76 20 Z" fill="#1c1917"/>
+          <path d="M 24 76 A 46 46 0 0 0 64 116 L 64 76 Z" fill="#1c1917"/>
+          <path d="M 76 76 L 76 116 A 46 46 0 0 0 116 76 Z" fill="#1c1917"/>
+        </svg>
+        <span>Antirecetario</span>
+      </a>
 
-    <!-- Application Header -->
-    <header class="app-header">
-      <div class="brand">
-        <span class="brand-icon" aria-hidden="true">
-          <svg width="28" height="28" viewBox="0 0 140 140" fill="none">
-            <circle cx="70" cy="70" r="64" fill="#ffffff" stroke="var(--text-primary, #1c1917)" stroke-width="6"/>
-            <path d="M 64 20 A 46 46 0 0 0 24 60 L 64 60 Z" fill="var(--text-primary, #1c1917)"/>
-            <path d="M 76 60 L 116 60 A 46 46 0 0 0 76 20 Z" fill="var(--text-primary, #1c1917)"/>
-            <path d="M 24 76 A 46 46 0 0 0 64 116 L 64 76 Z" fill="var(--text-primary, #1c1917)"/>
-            <path d="M 76 76 L 76 116 A 46 46 0 0 0 116 76 Z" fill="var(--text-primary, #1c1917)"/>
+      <div class="landing-nav-actions">
+        <button type="button" id="btnLandingInstallHeader" class="btn btn-secondary btn-sm btn-header-install" data-install-pwa aria-label="Instalar aplicación Antirecetario" title="Instalar Antirecetario en tu dispositivo">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
           </svg>
-        </span>
+          <span class="btn-header-install-label" data-install-label>Instalar</span>
+        </button>
+        <a href="/app" class="btn btn-primary btn-sm">Abrir app</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
         <div>
-          <div style="display: flex; align-items: center; gap: 0.5rem;">
-            <h1>Antirecetario</h1>
-            <span class="tag">PWA v2.0</span>
+          <span class="hero-eyebrow">Cocina minimalista · 4 cuadrantes · 3 pasos</span>
+          <h1>Resolvé qué cocinar en segundos con lo que ya tenés en casa.</h1>
+          <p class="hero-lead">
+            Sin recetas eternas ni ingredientes imposibles. Escribí lo que hay en tu heladera o tocá los 4 bloques del plato y obtené instrucciones directas en 3 pasos.
+          </p>
+          <div class="hero-ctas">
+            <a href="/app" class="btn btn-primary">
+              <span>Abrir Antirecetario</span>
+              <span aria-hidden="true">&rarr;</span>
+            </a>
+            <button type="button" id="btnLandingInstallHero" class="btn btn-secondary" data-install-pwa>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span data-install-label>Instalar en tu celular</span>
+            </button>
           </div>
-          <div style="font-size: 0.78rem; color: var(--text-secondary);">Platos simples con lo que hay en casa</div>
+          <p class="hero-meta">Gratis · Sin App Store · Al instalarla se abre directo en la app.</p>
+        </div>
+
+        <div class="hero-preview-card" aria-label="Vista previa de un plato armado en Antirecetario">
+          <div class="preview-prompt-bar">
+            <span>&ldquo;Tengo bife, papa, rúcula y aceite de oliva&rdquo;</span>
+            <span class="preview-prompt-badge">15 min</span>
+          </div>
+
+          <div class="preview-plate-wrap">
+            <img
+              src="/img/platos/plate_cat_01.jpg"
+              alt="Bife a la plancha con puré de papas y ensalada de rúcula con aceite de oliva"
+              class="preview-plate-img"
+              width="488"
+              height="488"
+              fetchpriority="high"
+            >
+          </div>
+
+          <div class="preview-quadrant-pills">
+            <div class="quad-pill prot">
+              <span aria-hidden="true">🥩</span>
+              <div><strong>Proteína</strong><span>Bife a la plancha</span></div>
+            </div>
+            <div class="quad-pill veg">
+              <span aria-hidden="true">🥬</span>
+              <div><strong>Vegetal</strong><span>Rúcula fresca</span></div>
+            </div>
+            <div class="quad-pill carb">
+              <span aria-hidden="true">🥔</span>
+              <div><strong>Carbohidrato</strong><span>Puré de papas</span></div>
+            </div>
+            <div class="quad-pill fat">
+              <span aria-hidden="true">🫒</span>
+              <div><strong>Grasa</strong><span>Aceite de oliva</span></div>
+            </div>
+          </div>
         </div>
       </div>
+    </section>
 
-      <!-- Right Header Actions (Install + Navigation + Auth) -->
-      <div class="header-actions">
-        <div id="pwa-install-container"></div>
+    <!-- Cómo funciona -->
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <h2>Un plato completo, sin complicarte la vida</h2>
+          <p>En lugar de buscar entre cientos de recetas que te piden ingredientes que no tenés, partís siempre de tu propia alacena.</p>
+        </div>
 
-        <!-- SPA Navigation Tabs -->
-        <nav class="app-nav">
-          <button class="nav-tab active" data-tab="assembler" title="Constructor de Platos">
-            <span class="nav-tab-icon" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="9.5"/>
-                <line x1="12" y1="2.5" x2="12" y2="21.5"/>
-                <line x1="2.5" y1="12" x2="21.5" y2="12"/>
-              </svg>
-            </span>
-            <span class="nav-tab-label">Constructor</span>
-          </button>
-          <button class="nav-tab" data-tab="library" title="Biblioteca">
-            <span class="nav-tab-icon" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/>
-                <path d="M6 6h10"/>
-                <path d="M6 10h7"/>
-              </svg>
-            </span>
-            <span class="nav-tab-label">Biblioteca</span>
-          </button>
-        </nav>
+        <div class="steps-grid">
+          <article class="step-card">
+            <div class="step-num">1</div>
+            <h3>Contá qué tenés en casa</h3>
+            <p>Escribí en lenguaje cotidiano (<em>&ldquo;pollo, papa, brócoli y frutos secos&rdquo;</em>) o seleccioná tocando cada cuadrante del plato.</p>
+          </article>
 
-        <div id="auth-container"></div>
+          <article class="step-card">
+            <div class="step-num">2</div>
+            <h3>Equilibrá los 4 bloques</h3>
+            <p>Proteína, Vegetal, Carbohidrato y Grasa en modo <strong>Caliente</strong> o <strong>Frío</strong>, con un catálogo visual de más de 300 platos reales.</p>
+          </article>
+
+          <article class="step-card">
+            <div class="step-num">3</div>
+            <h3>Cociná en 3 pasos simples</h3>
+            <p>Abrí el Modo Cocina con pasos cortos y directos en español argentino, manteniendo la pantalla encendida mientras cocinás.</p>
+          </article>
+        </div>
       </div>
-    </header>
+    </section>
 
-    <!-- Application Main Content Area -->
-    <main class="app-main">
+    <!-- Ejemplos reales -->
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <h2>Comida real de todos los días</h2>
+          <p>Combinaciones simples y concretas que se preparan en 15 a 25 minutos.</p>
+        </div>
 
-      <!-- TAB 1: Ensamblador de Platos (4 Columnas) -->
-      <section id="assembler" class="tab-pane active">
-        <!-- Inyectado dinámicamente por AssemblerComponent -->
-      </section>
+        <div class="plates-grid">
+          <article class="plate-card">
+            <div class="plate-card-media">
+              <img
+                src="/img/platos/plate_cat_02.jpg"
+                alt="Suprema grillada con calabaza asada, brócoli al vapor y palta"
+                width="488"
+                height="488"
+                loading="lazy"
+              >
+            </div>
+            <div class="plate-card-body">
+              <span class="plate-card-meta">Caliente · 15 min</span>
+              <h3>Suprema grillada con calabaza y brócoli</h3>
+              <p>Pechuga dorada con hierbas, cubos de calabaza asada, brócoli al vapor y láminas de palta.</p>
+            </div>
+          </article>
 
-      <!-- TAB 2: Planificador Semanal -->
-      <section id="planner" class="tab-pane">
-        <!-- Inyectado dinámicamente por PlannerComponent -->
-      </section>
+          <article class="plate-card">
+            <div class="plate-card-media">
+              <img
+                src="/img/platos/plate_cat_08.jpg"
+                alt="Pata-muslo al horno con batatas caramelizadas y cebolla dorada"
+                width="488"
+                height="488"
+                loading="lazy"
+              >
+            </div>
+            <div class="plate-card-body">
+              <span class="plate-card-meta">Caliente · 25 min</span>
+              <h3>Pata-muslo al horno con batatas</h3>
+              <p>Piel crocante al limón y orégano acompañada de gajos de batata dorada y cebolla asada.</p>
+            </div>
+          </article>
 
-      <!-- TAB 3: Biblioteca de Componentes -->
-      <section id="library" class="tab-pane">
-        <!-- Inyectado dinámicamente por LibraryComponent -->
-      </section>
-
-      <!-- TAB 4: Ajustes y Configuración -->
-      <section id="settings" class="tab-pane">
-        <!-- Inyectado dinámicamente por SettingsComponent -->
-      </section>
-
-    </main>
-
-    <!-- Application Footer -->
-    <footer class="app-footer">
-      <div>
-        Antirecetario © 2026 — Ideas simples para cocinar con lo que hay.
+          <article class="plate-card">
+            <div class="plate-card-media">
+              <img
+                src="/img/platos/plate_cat_19.jpg"
+                alt="Suprema de pollo con arroz al verdeo y bastones de zanahoria"
+                width="488"
+                height="488"
+                loading="lazy"
+              >
+            </div>
+            <div class="plate-card-body">
+              <span class="plate-card-meta">Caliente · 15 min</span>
+              <h3>Suprema con arroz al verdeo</h3>
+              <p>Pechuga a la plancha con arroz blanco salteado con cebolla de verdeo y zanahorias tiernas.</p>
+            </div>
+          </article>
+        </div>
       </div>
-      <div style="display: flex; gap: 0.75rem;">
-        <button id="btnExportJSON" class="btn btn-secondary btn-sm" title="Exportar datos para migración futura">
-          📦 Exportar Datos (JSON)
-        </button>
-        <button id="btnResetSeed" class="btn btn-secondary btn-sm" title="Restablecer datos iniciales de fábrica">
-          🔄 Reiniciar Datos Seed
-        </button>
+    </section>
+
+    <!-- Sección instalación PWA -->
+    <section class="section">
+      <div class="container">
+        <div class="pwa-banner">
+          <div>
+            <h2>Tenela a mano en tu celular como app nativa</h2>
+            <p>Antirecetario es una Progressive Web App liviana que instalás directo desde acá en un toque.</p>
+            <ul class="pwa-benefits">
+              <li><strong>Directo a la app:</strong> el ícono instalado abre directamente el constructor de platos, sin pasar por esta página.</li>
+              <li><strong>Funciona sin conexión:</strong> consultá tu biblioteca y armá tus platos incluso sin señal en la cocina.</li>
+              <li><strong>Sin tiendas ni descargas pesadas:</strong> ocupa menos que una foto y se actualiza sola.</li>
+            </ul>
+            <div class="pwa-banner-actions">
+              <button type="button" id="btnLandingInstallSection" class="btn btn-primary" data-install-pwa>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="7 10 12 15 17 10"/>
+                  <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                <span data-install-label>Instalar Antirecetario</span>
+              </button>
+              <a href="/app" class="btn btn-ghost">Probar en el navegador &rarr;</a>
+            </div>
+          </div>
+
+          <div class="pwa-icon-showcase">
+            <div class="pwa-app-tile">
+              <img src="/img/icons/icon-192.png" alt="Ícono de Antirecetario" width="192" height="192" loading="lazy">
+            </div>
+            <div class="pwa-tile-label">Antirecetario</div>
+            <div class="pwa-tile-sub">Abre directo en /app</div>
+          </div>
+        </div>
       </div>
-    </footer>
+    </section>
+  </main>
 
-  </div>
+  <footer class="landing-footer">
+    <div class="container landing-footer-inner">
+      <div>Antirecetario © 2026 — Platos simples con lo que hay en casa.</div>
+      <div class="landing-footer-links">
+        <a href="/app">Abrir app</a>
+        <a href="/privacidad">Política de privacidad</a>
+      </div>
+    </div>
+  </footer>
 
-  <!-- Main JavaScript Module Entrypoint -->
-  <script type="module" src="js/app.js?v=91"></script>
+  <!-- Modal nativo de guía de instalación (iOS / navegadores sin beforeinstallprompt) -->
+  <dialog id="modalInstallGuide" closedby="any" aria-labelledby="installGuideTitle" class="install-dialog">
+    <div class="install-dialog-inner">
+      <div class="install-dialog-header">
+        <h3 id="installGuideTitle">Instalar Antirecetario</h3>
+        <button type="button" id="btnCloseInstallGuide" class="install-dialog-close" aria-label="Cerrar">&times;</button>
+      </div>
+      <div id="installGuideBody" class="install-dialog-body"></div>
+      <div class="install-dialog-footer">
+        <a href="/app" class="btn btn-secondary btn-sm">Ir a la app</a>
+        <button type="button" id="btnOkInstallGuide" class="btn btn-primary btn-sm">Entendido</button>
+      </div>
+    </div>
+  </dialog>
 
+  <script type="module" src="/js/landing.js?v=1"></script>
 </body>
 </html>
