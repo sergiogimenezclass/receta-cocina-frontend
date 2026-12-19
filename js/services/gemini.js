@@ -162,8 +162,16 @@ class GeminiService {
         const backendResp = await fetch('/api/gemini/assemble', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
           body: JSON.stringify({ text: queryText })
         });
+        if (backendResp.status === 401) {
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+          }
+          showToast('Iniciá sesión con Google para usar la IA', 'warning');
+          throw new Error('AUTH_REQUIRED');
+        }
         if (backendResp.ok) {
           const result = await backendResp.json();
           if (result && result.success) {
@@ -188,6 +196,9 @@ class GeminiService {
         }
       }
     } catch (fetchErr) {
+      if (fetchErr && fetchErr.message === 'AUTH_REQUIRED') {
+        throw fetchErr;
+      }
       console.warn('No se pudo conectar con el backend:', fetchErr);
       showToast('Sin conexión con el backend FastAPI', 'warning');
     }
@@ -270,6 +281,7 @@ Lo que el usuario tiene en casa / pide:
         const backendResp = await fetch('/api/gemini/refine', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
           body: JSON.stringify({
             components: selectedComponents.map(c => ({
               id: c.id,
@@ -281,6 +293,14 @@ Lo que el usuario tiene en casa / pide:
             modo: mode
           })
         });
+
+        if (backendResp.status === 401) {
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+          }
+          showToast('Iniciá sesión con Google para reoptimizar pasos', 'warning');
+          throw new Error('AUTH_REQUIRED');
+        }
 
         if (backendResp.ok) {
           const result = await backendResp.json();
@@ -296,6 +316,9 @@ Lo que el usuario tiene en casa / pide:
         }
       }
     } catch (fetchErr) {
+      if (fetchErr && fetchErr.message === 'AUTH_REQUIRED') {
+        throw fetchErr;
+      }
       console.warn('No se pudo conectar con el endpoint /api/gemini/refine:', fetchErr);
     }
 

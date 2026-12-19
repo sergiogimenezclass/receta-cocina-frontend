@@ -13,22 +13,36 @@ class App {
     this.planner = new PlannerComponent('planner');
     this.settings = new SettingsComponent('settings');
     this.pwaInstall = new PwaInstallComponent('pwa-install-container');
-    this.auth = new AuthComponent('auth-container');
-    
+    this.auth = new AuthComponent('auth-container', {
+      requireAuth: true,
+      onAuthenticated: async () => {
+        await this.mountPrivateApp();
+      }
+    });
+
     this.currentTab = 'assembler';
+    this._privateMounted = false;
   }
 
   async init() {
-    // Inicializar componentes UI
+    this.initServiceWorker();
+    await this.auth.init();
+
+    if (this.auth.isAuthorized()) {
+      await this.mountPrivateApp();
+    }
+  }
+
+  async mountPrivateApp() {
+    if (this._privateMounted) return;
+    this._privateMounted = true;
+
     await this.assembler.init();
     await this.library.init();
     await this.planner.init();
     await this.settings.init();
     this.pwaInstall.render();
-    await this.auth.init();
-
     this.bindEvents();
-    this.initServiceWorker();
   }
 
   initServiceWorker() {

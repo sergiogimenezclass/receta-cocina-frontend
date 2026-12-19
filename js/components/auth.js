@@ -1,20 +1,32 @@
 import { showToast } from '../utils/toast.js';
 
 /**
- * AuthComponent: Gestiona el inicio de sesión con Google (Google Identity Services)
- * y el estado de sesión en la cabecera de Antirrecetario.
+ * AuthComponent: Gestiona el inicio de sesión con Google (Google Identity Services),
+ * el estado de sesión en la cabecera y la pantalla de acceso obligatorio (Login Gate) en /app.
  */
 export class AuthComponent {
-  constructor(containerId = 'auth-container') {
+  constructor(containerId = 'auth-container', options = {}) {
     this.containerId = containerId;
+    this.requireAuth = options.requireAuth !== false;
+    this.onAuthenticated = typeof options.onAuthenticated === 'function' ? options.onAuthenticated : null;
+    this.onLoggedOut = typeof options.onLoggedOut === 'function' ? options.onLoggedOut : null;
+
     this.googleClientId = '';
     this.enabled = false;
     this.user = null;
     this._gsiInitialized = false;
+    this._unauthorizedListenerBound = false;
+  }
+
+  isAuthorized() {
+    if (!this.requireAuth || !this.enabled) return true;
+    return Boolean(this.user);
   }
 
   async init() {
     if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
+
+    this._bindGlobalUnauthorizedListener();
 
     try {
       const [cfgRes, meRes] = await Promise.all([
@@ -37,6 +49,17 @@ export class AuthComponent {
     }
 
     this.render();
+    this.syncGateVisibility();
+  }
+
+  _bindGlobalUnauthorizedListener() {
+    if (this._unauthorizedListenerBound || typeof window === 'undefined') return;
+    this._unauthorizedListenerBound = true;
+    window.addEventListener('auth:unauthorized', () => {
+      this.user = null;
+      this.render();
+      this.syncGateVisibility();
+    });
   }
 
   _escapeHtml(str = '') {
@@ -55,6 +78,66 @@ export class AuthComponent {
       return (parts[0][0] + parts[1][0]).toUpperCase();
     }
     return base.slice(0, 1).toUpperCase();
+  }
+
+  syncGateVisibility() {
+    if (typeof document === 'undefined') return;
+    const appShell = document.querySelector('.app-shell');
+
+    if (!this.isAuthorized()) {
+      if (appShell) appShell.hidden = true;
+      this.showLoginGate();
+    } else {
+      this.hideLoginGate();
+      if (appShell) appShell.hidden = false;
+    }
+  }
+
+  showLoginGate() {
+    let gate = document.getElementById('authGateOverlay');
+    if (!gate) {
+      gate = document.createElement('div');
+      gate.id = 'authGateOverlay';
+      gate.className = 'auth-gate-overlay';
+      gate.setAttribute('role', 'dialog');
+      gate.setAttribute('aria-modal', 'true');
+      gate.setAttribute('aria-labelledby', 'authGateTitle');
+      gate.innerHTML = `
+        <div class="auth-gate-card">
+          <div class="auth-gate-brand">
+            <svg width="44" height="44" viewBox="0 0 140 140" fill="none" aria-hidden="true">
+              <circle cx="70" cy="70" r="64" fill="#ffffff" stroke="#1c1917" stroke-width="6"/>
+              <path d="M 64 20 A 46 46 0 0 0 24 60 L 64 60 Z" fill="#1c1917"/>
+              <path d="M 76 60 L 116 60 A 46 46 0 0 0 76 20 Z" fill="#1c1917"/>
+              <path d="M 24 76 A 46 46 0 0 0 64 116 L 64 76 Z" fill="#1c1917"/>
+              <path d="M 76 76 L 76 116 A 46 46 0 0 0 116 76 Z" fill="#1c1917"/>
+            </svg>
+            <span class="auth-gate-brand-name">Antirrecetario</span>
+          </div>
+          <h2 id="authGateTitle" class="auth-gate-title">Iniciá sesión para entrar</h2>
+          <p class="auth-gate-desc">
+            Accedé con tu cuenta de Google para armar tus platos con IA y guardar tus combinaciones privadas.
+          </p>
+          <div id="googleGateSignInSlot" class="google-signin-slot">
+            <span class="auth-loading-text">Cargando botón de Google...</span>
+          </div>
+          <div class="auth-gate-links">
+            <a href="/">Volver al inicio</a>
+            <span aria-hidden="true">·</span>
+            <a href="/privacidad" target="_blank" rel="noopener noreferrer">Política de privacidad</a>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(gate);
+    }
+
+    gate.hidden = false;
+    this._renderGoogleButtonWithRetry('googleGateSignInSlot');
+  }
+
+  hideLoginGate() {
+    const gate = document.getElementById('authGateOverlay');
+    if (gate) gate.hidden = true;
   }
 
   render() {
@@ -107,17 +190,34 @@ export class AuthComponent {
     }
   }
 
+  _bindDialogBackdropFallback(modal) {
+    if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
+      modal.addEventListener('click', (event) => {
+        if (event.target !== modal) return;
+        const rect = modal.getBoundingClientRect();
+        const isDialogContent = (
+          rect.top <= event.clientY &&
+          event.clientY <= rect.top + rect.height &&
+          rect.left <= event.clientX &&
+          event.clientX <= rect.left + rect.width
+        );
+        if (!isDialogContent) modal.close();
+      });
+    }
+  }
+
   openLoginModal() {
     let modal = document.getElementById('modalGoogleAuth');
     if (!modal) {
       modal = document.createElement('dialog');
       modal.id = 'modalGoogleAuth';
       modal.setAttribute('closedby', 'any');
+      modal.setAttribute('aria-labelledby', 'googleAuthModalTitle');
       modal.className = 'auth-modal';
       modal.innerHTML = `
         <div class="modal-dialog-inner auth-modal-inner">
           <div class="modal-dialog-header">
-            <div class="modal-dialog-title">
+            <div class="modal-dialog-title" id="googleAuthModalTitle">
               <span>Iniciar sesión</span>
             </div>
             <button type="button" class="modal-dialog-close" id="btnCloseGoogleAuth" aria-label="Cerrar">&times;</button>
@@ -134,26 +234,24 @@ export class AuthComponent {
       document.body.appendChild(modal);
 
       modal.querySelector('#btnCloseGoogleAuth').addEventListener('click', () => modal.close());
-      modal.addEventListener('click', (e) => {
-        if (e.target === modal) modal.close();
-      });
+      this._bindDialogBackdropFallback(modal);
     }
 
     if (typeof modal.showModal === 'function' && !modal.open) {
       modal.showModal();
     }
 
-    this._renderGoogleButtonWithRetry();
+    this._renderGoogleButtonWithRetry('googleSignInButtonSlot');
   }
 
-  _renderGoogleButtonWithRetry(attempt = 0) {
-    const slot = document.getElementById('googleSignInButtonSlot');
+  _renderGoogleButtonWithRetry(slotId = 'googleSignInButtonSlot', attempt = 0) {
+    const slot = document.getElementById(slotId);
     if (!slot) return;
 
     const gsi = window.google?.accounts?.id;
     if (!gsi) {
-      if (attempt < 20) {
-        setTimeout(() => this._renderGoogleButtonWithRetry(attempt + 1), 150);
+      if (attempt < 25) {
+        setTimeout(() => this._renderGoogleButtonWithRetry(slotId, attempt + 1), 150);
       } else {
         slot.innerHTML = '<p class="auth-error-text">No se pudo cargar Google Sign-In. Verificá tu conexión o desactivá bloqueadores de scripts.</p>';
       }
@@ -207,6 +305,12 @@ export class AuthComponent {
       if (modal && modal.open) modal.close();
 
       this.render();
+      this.syncGateVisibility();
+
+      if (this.onAuthenticated) {
+        await this.onAuthenticated(this.user);
+      }
+
       const firstName = (this.user.nombre || this.user.email || '').split(' ')[0];
       showToast(`Sesión iniciada como ${firstName}`, 'success');
     } catch (err) {
@@ -223,11 +327,10 @@ export class AuthComponent {
       modal = document.createElement('dialog');
       modal.id = 'modalUserAccount';
       modal.setAttribute('closedby', 'any');
+      modal.setAttribute('aria-labelledby', 'accountModalTitle');
       modal.className = 'auth-modal';
       document.body.appendChild(modal);
-      modal.addEventListener('click', (e) => {
-        if (e.target === modal) modal.close();
-      });
+      this._bindDialogBackdropFallback(modal);
     }
 
     const initials = this._escapeHtml(this._getInitials(this.user.nombre, this.user.email));
@@ -238,7 +341,7 @@ export class AuthComponent {
     modal.innerHTML = `
       <div class="modal-dialog-inner auth-modal-inner">
         <div class="modal-dialog-header">
-          <div class="modal-dialog-title">
+          <div class="modal-dialog-title" id="accountModalTitle">
             <span>Tu cuenta</span>
           </div>
           <button type="button" class="modal-dialog-close" id="btnCloseAccountModal" aria-label="Cerrar">&times;</button>
@@ -283,6 +386,12 @@ export class AuthComponent {
     if (modal && modal.open) modal.close();
 
     this.render();
+    this.syncGateVisibility();
+
+    if (this.onLoggedOut) {
+      this.onLoggedOut();
+    }
+
     showToast('Sesión cerrada', 'info');
   }
 }
