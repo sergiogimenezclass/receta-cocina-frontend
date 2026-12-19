@@ -3,10 +3,12 @@
  * - Registra el Service Worker (/sw.js) en scope '/' para habilitar beforeinstallprompt desde la landing.
  * - Al instalar desde la landing, la PWA instalada abre directamente en /app (manifest.start_url = "/app").
  * - Ofrece modal <dialog closedby="any"> con instrucciones específicas si el navegador no expone prompt nativo (ej. iOS Safari).
+ * - Aplica fallback ligero con IntersectionObserver para animaciones de revelado si el navegador no soporta scroll-driven animations.
  */
 
 let deferredPrompt = null;
 let isAppInstalled = false;
+let supportsDisplayTransition;
 
 function isIosDevice() {
   if (typeof window === 'undefined') return false;
@@ -17,6 +19,46 @@ function isIosDevice() {
 function isIosStandaloneWebClip() {
   if (typeof window === 'undefined') return false;
   return window.navigator.standalone === true;
+}
+
+function canTransitionDisplay() {
+  if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
+  if (!window.CSS?.supports?.('transition-behavior', 'allow-discrete') || !document.body) {
+    return false;
+  }
+  const probe = document.createElement('div');
+  probe.style.cssText = 'transition: display 1s allow-discrete !important; display: block;';
+  document.body.appendChild(probe);
+  getComputedStyle(probe).display;
+  probe.style.display = 'none';
+  supportsDisplayTransition = getComputedStyle(probe).display === 'block';
+  probe.remove();
+  return supportsDisplayTransition;
+}
+
+function supportsTopLayerExit() {
+  return Boolean(window.CSS?.supports?.('overlay', 'auto') && canTransitionDisplay());
+}
+
+async function closeTopLayer(dialog) {
+  if (!dialog || !dialog.open) return;
+
+  if (!supportsTopLayerExit()) {
+    dialog.setAttribute('data-closing', '');
+    const animations = typeof dialog.getAnimations === 'function'
+      ? dialog.getAnimations({ subtree: true })
+      : [];
+    if (animations.length > 0) {
+      await Promise.race([
+        Promise.allSettled(animations.map((a) => a.finished)),
+        new Promise((resolve) => setTimeout(resolve, 600))
+      ]);
+    }
+    if (!dialog.hasAttribute('data-closing')) return;
+    dialog.removeAttribute('data-closing');
+  }
+
+  dialog.close();
 }
 
 function updateInstallButtonsState() {
@@ -38,6 +80,8 @@ function openInstallGuideModal() {
   const body = document.getElementById('installGuideBody');
   const title = document.getElementById('installGuideTitle');
   if (!dialog || !body || !title) return;
+
+  dialog.removeAttribute('data-closing');
 
   if (isIosDevice()) {
     title.textContent = 'Instalar Antirecetario en iPhone / iPad';
@@ -71,13 +115,20 @@ function setupDialogLightDismissFallback() {
 
   const btnClose = document.getElementById('btnCloseInstallGuide');
   if (btnClose) {
-    btnClose.addEventListener('click', () => dialog.close());
+    btnClose.addEventListener('click', () => closeTopLayer(dialog));
   }
 
   const btnOk = document.getElementById('btnOkInstallGuide');
   if (btnOk) {
-    btnOk.addEventListener('click', () => dialog.close());
+    btnOk.addEventListener('click', () => closeTopLayer(dialog));
   }
+
+  dialog.addEventListener('cancel', (event) => {
+    if (!supportsTopLayerExit()) {
+      event.preventDefault();
+      closeTopLayer(dialog);
+    }
+  });
 
   // Fallback obligatorio para navegadores sin soporte nativo de closedby (Safari)
   if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
@@ -91,10 +142,41 @@ function setupDialogLightDismissFallback() {
         event.clientX <= rect.left + rect.width
       );
       if (!isDialogContent) {
-        dialog.close();
+        closeTopLayer(dialog);
       }
     });
   }
+}
+
+function setupScrollRevealFallback() {
+  if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') return;
+
+  const prefersMotion = window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches;
+  if (!prefersMotion) return;
+
+  const supportsScrollDriven = Boolean(
+    window.CSS?.supports?.('(animation-timeline: view()) and (animation-range: entry)')
+  );
+  if (supportsScrollDriven) return;
+
+  const elements = document.querySelectorAll('[data-reveal]');
+  if (elements.length === 0) return;
+
+  document.documentElement.classList.add('js-reveal-ready');
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          observer.unobserve(entry.target);
+        }
+      }
+    },
+    { threshold: 0.12, rootMargin: '0px 0px -32px 0px' }
+  );
+
+  elements.forEach((el) => observer.observe(el));
 }
 
 async function handleInstallClick(event) {
@@ -140,6 +222,7 @@ function initLanding() {
 
   registerServiceWorkerForInstall();
   setupDialogLightDismissFallback();
+  setupScrollRevealFallback();
 
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
