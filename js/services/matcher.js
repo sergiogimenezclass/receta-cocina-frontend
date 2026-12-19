@@ -12,7 +12,7 @@ export class CatalogMatcherService {
     if (this._catalog) return this._catalog;
     try {
       if (typeof fetch !== 'undefined') {
-        const resp = await fetch('js/data/plates-catalog.json');
+        const resp = await fetch('/js/data/plates-catalog.json');
         if (resp.ok) {
           this._catalog = await resp.json();
           return this._catalog;

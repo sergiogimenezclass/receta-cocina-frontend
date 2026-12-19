@@ -41,7 +41,7 @@ class App {
       });
 
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js')
+        navigator.serviceWorker.register('/sw.js', { scope: '/' })
           .then((reg) => {
             reg.update().catch(() => {});
             console.log('✅ [PWA]: Service Worker registrado con éxito en scope:', reg.scope);

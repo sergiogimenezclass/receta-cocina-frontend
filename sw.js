@@ -1,30 +1,40 @@
-const SHELL_CACHE = 'antirecetario-shell-v4';
+const SHELL_CACHE = 'antirecetario-shell-v5';
 const IMAGE_CACHE = 'antirecetario-images-v1';
 
-// Recursos esenciales para carga inmediata en 0 ms
+// Recursos esenciales SOLO de la aplicación PWA (/app), sin incluir la landing page
 const PRECACHE_ASSETS = [
-  './',
-  './index.html',
-  './manifest.webmanifest',
-  './favicon.svg',
-  './apple-touch-icon.png',
-  './css/main.css',
-  './css/components.css',
-  './js/app.js',
-  './js/components/auth.js',
-  './js/components/assembler.js',
-  './js/components/library.js',
-  './js/components/planner.js',
-  './js/services/storage.js',
-  './js/services/matcher.js',
-  './js/services/gemini.js',
-  './js/data/seed.js',
-  './js/data/plates-catalog.json',
-  './img/icons/icon-192.png',
-  './img/icons/icon-512.png'
+  '/app',
+  '/manifest.webmanifest',
+  '/favicon.svg',
+  '/apple-touch-icon.png',
+  '/css/main.css',
+  '/css/components.css',
+  '/css/glassmorphism.css',
+  '/js/app.js',
+  '/js/components/auth.js',
+  '/js/components/assembler.js',
+  '/js/components/library.js',
+  '/js/components/planner.js',
+  '/js/services/storage.js',
+  '/js/services/matcher.js',
+  '/js/services/gemini.js',
+  '/js/data/seed.js',
+  '/js/data/plates-catalog.json',
+  '/img/icons/icon-192.png',
+  '/img/icons/icon-512.png'
 ];
 
-// 1. Instalación: Pre-cachear App Shell
+// Rutas exclusivas de la landing page que NO se cachean dentro de la PWA instalada
+const LANDING_EXCLUDED_PATHS = new Set([
+  '/',
+  '/index.html',
+  '/css/landing.css',
+  '/js/landing.js',
+  '/privacidad',
+  '/privacidad.html'
+]);
+
+// 1. Instalación: Pre-cachear únicamente el App Shell de /app
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(SHELL_CACHE).then((cache) => {
@@ -58,12 +68,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // A. Peticiones de API (/api/...): Network Only (no cachear peticiones dinámicas de IA o CRUD)
-  if (url.pathname.startsWith('/api/')) {
-    return; // Dejar pasar a la red directamente
+  // A. Peticiones de API (/api/...) y Landing page: Network Only
+  if (url.pathname.startsWith('/api/') || LANDING_EXCLUDED_PATHS.has(url.pathname)) {
+    return;
   }
 
-  // B. Fotos del catálogo (img/platos/): Cache First con almacenamiento en tiempo de ejecución
+  // B. Fotos del catálogo (img/platos/) e íconos: Cache First con almacenamiento en tiempo de ejecución
   if (url.pathname.includes('/img/platos/') || url.pathname.includes('/img/icons/')) {
     event.respondWith(
       caches.open(IMAGE_CACHE).then(async (cache) => {
@@ -84,7 +94,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // C. App Shell (HTML, CSS, JS): Network First con fallback a Cache
+  // C. App Shell (/app, CSS, JS): Network First con fallback a Cache
   // Garantiza recibir actualizaciones al instante con red, manteniendo soporte offline
   event.respondWith(
     caches.open(SHELL_CACHE).then(async (cache) => {
@@ -98,7 +108,7 @@ self.addEventListener('fetch', (event) => {
         const cachedResponse = await cache.match(event.request);
         if (cachedResponse) return cachedResponse;
         if (event.request.mode === 'navigate') {
-          return cache.match('./index.html');
+          return cache.match('/app');
         }
         return new Response('', { status: 503, statusText: 'Offline' });
       }

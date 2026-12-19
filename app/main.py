@@ -31,6 +31,12 @@ app.add_middleware(
 # Rutas de la API REST
 app.include_router(api_router, prefix="/api")
 
+# Ruta dedicada de la PWA (sin landing)
+@app.get("/app", include_in_schema=False)
+@app.get("/app/", include_in_schema=False)
+def pwa_app():
+    return FileResponse("app.html", media_type="text/html")
+
 # Página pública de política de privacidad (requerida por Google OAuth)
 @app.get("/privacidad", include_in_schema=False)
 def privacy_policy():
