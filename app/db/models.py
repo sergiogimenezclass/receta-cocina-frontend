@@ -69,3 +69,29 @@ class WeeklyPlanner(SQLModel, table=True):
     turno: str = Field(index=True)       # almuerzo | cena
     user_plate_id: Optional[str] = Field(default=None)
     catalog_plate_id: Optional[str] = Field(default=None)
+
+class AuthorizedAccount(SQLModel, table=True):
+    __tablename__ = "authorized_accounts"
+
+    id: str = Field(primary_key=True)
+    email: str = Field(unique=True, index=True)
+    nombre: str = Field(default="")
+    role: str = Field(index=True)  # "nutritionist" | "patient"
+    is_active: bool = Field(default=True, index=True)
+    owner_nutritionist_email: Optional[str] = Field(default=None, index=True)
+    max_patients: int = Field(default=0)
+    max_images_per_month: int = Field(default=0)
+    created_at: str = Field(default="")
+    updated_at: str = Field(default="")
+
+class ImageGenerationLog(SQLModel, table=True):
+    __tablename__ = "image_generation_logs"
+
+    id: str = Field(primary_key=True)
+    user_id: str = Field(index=True)
+    user_email: str = Field(index=True)
+    nutritionist_email: Optional[str] = Field(default=None, index=True)
+    month_key: str = Field(index=True)  # YYYY-MM
+    plate_name: str = Field(default="")
+    image_url: str = Field(default="")
+    created_at: str = Field(default="")

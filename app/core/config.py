@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     SESSION_COOKIE_NAME: str = "antirecetario_session"
     SESSION_MAX_AGE_SECONDS: int = 60 * 60 * 24 * 30  # 30 días
     ALLOWED_ORIGINS: str = "https://antirrecetario.com.ar,https://test.antirrecetario.com.ar,https://recetas.studioia.dev"
+    SUPERADMIN_EMAILS: str = "gimenezsergio123@gmail.com"
+
+    def get_superadmin_emails(self) -> set[str]:
+        return {e.strip().lower() for e in self.SUPERADMIN_EMAILS.split(",") if e.strip()}
 
     def get_allowed_origins(self) -> list[str]:
         origins = [o.strip() for o in self.ALLOWED_ORIGINS.split(",") if o.strip()]

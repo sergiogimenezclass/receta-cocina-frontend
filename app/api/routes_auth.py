@@ -7,8 +7,10 @@ from app.schemas.auth import (
     AuthLoginResponse,
     AuthSessionResponse,
     GoogleAuthRequest,
+    ImageQuotaRead,
     UserRead,
 )
+from app.services.access_service import access_service
 from app.services.auth_service import auth_service
 
 router = APIRouter(prefix="/auth", tags=["Autenticación Google OAuth"])
@@ -16,6 +18,19 @@ router = APIRouter(prefix="/auth", tags=["Autenticación Google OAuth"])
 def _is_https_request(request: Request) -> bool:
     forwarded_proto = request.headers.get("x-forwarded-proto", "").lower()
     return request.url.scheme == "https" or forwarded_proto == "https"
+
+def _build_user_read(session: Session, user) -> UserRead:
+    access = access_service.resolve_user_access(session, user)
+    return UserRead(
+        id=user.id,
+        email=user.email,
+        nombre=user.nombre,
+        avatar_url=user.avatar_url,
+        role=access["role"],
+        authorized=access["authorized"],
+        reason=access["reason"],
+        image_quota=ImageQuotaRead(**access["image_quota"])
+    )
 
 @router.get("/config", response_model=AuthConfigResponse)
 def get_auth_config():
@@ -59,12 +74,7 @@ def login_with_google(
 
     return AuthLoginResponse(
         ok=True,
-        user=UserRead(
-            id=user.id,
-            email=user.email,
-            nombre=user.nombre,
-            avatar_url=user.avatar_url
-        )
+        user=_build_user_read(session, user)
     )
 
 @router.get("/me", response_model=AuthSessionResponse)
@@ -79,12 +89,7 @@ def get_current_session(
 
     return AuthSessionResponse(
         authenticated=True,
-        user=UserRead(
-            id=user.id,
-            email=user.email,
-            nombre=user.nombre,
-            avatar_url=user.avatar_url
-        )
+        user=_build_user_read(session, user)
     )
 
 @router.post("/logout")
