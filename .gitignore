@@ -4,6 +4,7 @@
 *.log
 __pycache__/
 *.pyc
+data/generated_images/
 
 # Environment & Dependencies
 venv/

@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -6,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api import api_router
 from app.core.config import settings
 from app.db.session import init_db
+from app.services.image_gen_service import GENERATED_IMAGES_DIR
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -43,7 +45,9 @@ def pwa_app():
 def privacy_policy():
     return FileResponse("privacidad.html", media_type="text/html")
 
-# Montaje de archivos estáticos del frontend
+# Montaje de archivos estáticos del frontend y fotos generadas por IA
+os.makedirs(GENERATED_IMAGES_DIR, exist_ok=True)
+app.mount("/generated-images", StaticFiles(directory=GENERATED_IMAGES_DIR), name="generated-images")
 app.mount("/css", StaticFiles(directory="css"), name="css")
 app.mount("/js", StaticFiles(directory="js"), name="js")
 app.mount("/img", StaticFiles(directory="img"), name="img")
