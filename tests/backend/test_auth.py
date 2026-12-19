@@ -1,7 +1,7 @@
 import jwt
 import pytest
 from fastapi.testclient import TestClient
-from sqlmodel import Session
+from sqlmodel import Session, select
 from app.main import app
 from app.core.config import settings
 from app.db.session import engine, init_db
@@ -15,8 +15,30 @@ def setup_db():
 def client():
     return TestClient(app)
 
-def _build_auth_client(google_sub: str, email: str, name: str) -> TestClient:
+from datetime import datetime, timezone
+from app.db.models import AuthorizedAccount
+
+def _ensure_authorized_nutritionist(session: Session, email: str, name: str):
+    existing = session.exec(select(AuthorizedAccount).where(AuthorizedAccount.email == email)).first()
+    if not existing:
+        now = datetime.now(timezone.utc).isoformat()
+        session.add(AuthorizedAccount(
+            id=f"test_nut_{email.split('@')[0]}",
+            email=email,
+            nombre=name,
+            role="nutritionist",
+            is_active=True,
+            max_patients=10,
+            max_images_per_month=20,
+            created_at=now,
+            updated_at=now
+        ))
+        session.commit()
+
+def _build_auth_client(google_sub: str, email: str, name: str, authorize: bool = True) -> TestClient:
     with Session(engine) as session:
+        if authorize:
+            _ensure_authorized_nutritionist(session, email, name)
         user = auth_service.get_or_create_google_user(
             session,
             {"sub": google_sub, "email": email, "name": name, "picture": None}
@@ -135,6 +157,15 @@ def test_user_plates_isolation_prevents_idor():
     a_plates = client_a.get("/api/user-plates").json()
     assert any(p["id"] == plate_id for p in a_plates)
     assert client_a.delete(f"/api/user-plates/{plate_id}").status_code == 200
+
+def test_uninvited_authenticated_user_gets_403():
+    uninvited = _build_auth_client("sub-uninvited-xyz", "no.invitado@example.com", "No Invitado", authorize=False)
+    me = uninvited.get("/api/auth/me").json()
+    assert me["authenticated"] is True
+    assert me["user"]["authorized"] is False
+    assert me["user"]["reason"] == "not_authorized"
+    assert uninvited.get("/api/components").status_code == 403
+    assert uninvited.post("/api/gemini/assemble", json={"text": "pollo"}).status_code == 403
 
 def test_cors_origins_do_not_allow_wildcard():
     origins = settings.get_allowed_origins()

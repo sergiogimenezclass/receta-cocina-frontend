@@ -17,8 +17,8 @@ def client():
             session,
             {
                 "sub": "google-sub-api-suite",
-                "email": "suite.api@antirrecetario.com.ar",
-                "name": "Usuario Suite API",
+                "email": "gimenezsergio123@gmail.com",
+                "name": "Superadmin Suite API",
                 "picture": None
             }
         )
