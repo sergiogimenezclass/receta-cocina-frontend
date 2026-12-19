@@ -61,22 +61,38 @@ test('Contrato DOM Assembler - Renderizado de elementos obligatorios para evento
   assert.ok(html.includes('id="btnSavePlateLive"'), 'Falta botón guardar id="btnSavePlateLive"');
 });
 
-test('Contrato DOM index.html - Estructura base requerida por app.js', () => {
-  const indexHtml = fs.readFileSync(path.resolve('index.html'), 'utf-8');
+test('Contrato DOM app.html - Estructura base requerida por app.js', () => {
+  const appHtml = fs.readFileSync(path.resolve('app.html'), 'utf-8');
+
+  // 0. Base href para resolver assets desde /app y /app/
+  assert.ok(appHtml.includes('<base href="/">'), 'app.html debe definir <base href="/">');
 
   // 1. Secciones de pestañas SPA que App.init() inicializa
-  assert.ok(indexHtml.includes('id="assembler"'), 'index.html debe tener section#assembler');
-  assert.ok(indexHtml.includes('id="planner"'), 'index.html debe tener section#planner');
-  assert.ok(indexHtml.includes('id="library"'), 'index.html debe tener section#library');
-  assert.ok(indexHtml.includes('id="settings"'), 'index.html debe tener section#settings');
+  assert.ok(appHtml.includes('id="assembler"'), 'app.html debe tener section#assembler');
+  assert.ok(appHtml.includes('id="planner"'), 'app.html debe tener section#planner');
+  assert.ok(appHtml.includes('id="library"'), 'app.html debe tener section#library');
+  assert.ok(appHtml.includes('id="settings"'), 'app.html debe tener section#settings');
 
-  // 2. Botones de navegación SPA
-  assert.ok(indexHtml.includes('data-tab="assembler"'), 'Falta botón nav data-tab="assembler"');
-  assert.ok(indexHtml.includes('data-tab="library"'), 'Falta botón nav data-tab="library"');
+  // 2. Botones de navegación SPA y contenedores de header
+  assert.ok(appHtml.includes('data-tab="assembler"'), 'Falta botón nav data-tab="assembler"');
+  assert.ok(appHtml.includes('data-tab="library"'), 'Falta botón nav data-tab="library"');
+  assert.ok(appHtml.includes('id="pwa-install-container"'), 'Falta id="pwa-install-container"');
+  assert.ok(appHtml.includes('id="auth-container"'), 'Falta id="auth-container"');
 
   // 3. Botones globales de exportación y reseteo
-  assert.ok(indexHtml.includes('id="btnExportJSON"'), 'Falta botón id="btnExportJSON"');
-  assert.ok(indexHtml.includes('id="btnResetSeed"'), 'Falta botón id="btnResetSeed"');
+  assert.ok(appHtml.includes('id="btnExportJSON"'), 'Falta botón id="btnExportJSON"');
+  assert.ok(appHtml.includes('id="btnResetSeed"'), 'Falta botón id="btnResetSeed"');
+});
+
+test('Contrato DOM index.html - Landing Page con instalador PWA y redirección standalone', () => {
+  const landingHtml = fs.readFileSync(path.resolve('index.html'), 'utf-8');
+
+  assert.ok(landingHtml.includes('rel="manifest" href="/manifest.webmanifest"'), 'La landing debe enlazar /manifest.webmanifest para permitir instalación directa');
+  assert.ok(landingHtml.includes("window.location.replace('/app')"), 'La landing debe redirigir a /app si se abre en modo standalone');
+  assert.ok(landingHtml.includes('data-install-pwa'), 'La landing debe tener botón de instalación PWA');
+  assert.ok(landingHtml.includes('href="/app"'), 'La landing debe enlazar hacia /app');
+  assert.ok(landingHtml.includes('href="/privacidad"'), 'La landing debe enlazar hacia /privacidad');
+  assert.ok(landingHtml.includes('id="modalInstallGuide"') && landingHtml.includes('closedby="any"'), 'Debe incluir diálogo nativo con closedby="any"');
 });
 
 test('Contrato DOM LibraryComponent - Barra de filtros por macronutrientes responsive', async () => {
@@ -111,7 +127,7 @@ test('Contrato DOM PlannerComponent - Diseño limpio y sin selector de actividad
 });
 
 test('Integridad CSS - Todas las hojas de estilo tienen llaves balanceadas', () => {
-  const cssFiles = ['css/main.css', 'css/components.css', 'css/glassmorphism.css'];
+  const cssFiles = ['css/main.css', 'css/components.css', 'css/glassmorphism.css', 'css/landing.css'];
   for (const file of cssFiles) {
     const fullPath = path.resolve(process.cwd(), file);
     if (!fs.existsSync(fullPath)) continue;
