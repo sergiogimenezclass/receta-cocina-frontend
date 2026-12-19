@@ -21,7 +21,7 @@
 
   <!-- CSS Stylesheets -->
   <link rel="stylesheet" href="/css/main.css?v=85">
-  <link rel="stylesheet" href="/css/components.css?v=90">
+  <link rel="stylesheet" href="/css/components.css?v=91">
   <link rel="stylesheet" href="/css/glassmorphism.css?v=84">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -76,6 +76,17 @@
             </span>
             <span class="nav-tab-label">Biblioteca</span>
           </button>
+          <button class="nav-tab" data-tab="panel" id="navTabPanel" title="Panel de Gestión" hidden>
+            <span class="nav-tab-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                <circle cx="9" cy="7" r="4"/>
+                <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+              </svg>
+            </span>
+            <span class="nav-tab-label" id="navTabPanelLabel">Panel</span>
+          </button>
         </nav>
 
         <div id="auth-container"></div>
@@ -105,6 +116,11 @@
         <!-- Inyectado dinámicamente por SettingsComponent -->
       </section>
 
+      <!-- TAB 5: Panel de Administración / Nutricionista -->
+      <section id="panel" class="tab-pane">
+        <!-- Inyectado dinámicamente por PanelComponent -->
+      </section>
+
     </main>
 
     <!-- Application Footer -->
@@ -125,7 +141,7 @@
   </div>
 
   <!-- Main JavaScript Module Entrypoint -->
-  <script type="module" src="/js/app.js?v=93"></script>
+  <script type="module" src="/js/app.js?v=94"></script>
 
 </body>
 </html>

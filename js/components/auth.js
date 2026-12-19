@@ -20,7 +20,13 @@ export class AuthComponent {
 
   isAuthorized() {
     if (!this.requireAuth || !this.enabled) return true;
-    return Boolean(this.user);
+    return Boolean(this.user && this.user.authorized);
+  }
+
+  _syncGlobalUser() {
+    if (typeof window !== 'undefined') {
+      window.__ANTIRRECETARIO_USER__ = this.user;
+    }
   }
 
   async init() {
@@ -48,6 +54,7 @@ export class AuthComponent {
       console.warn('⚠️ [Auth]: No se pudo consultar el estado de sesión:', err);
     }
 
+    this._syncGlobalUser();
     this.render();
     this.syncGateVisibility();
   }
@@ -57,6 +64,7 @@ export class AuthComponent {
     this._unauthorizedListenerBound = true;
     window.addEventListener('auth:unauthorized', () => {
       this.user = null;
+      this._syncGlobalUser();
       this.render();
       this.syncGateVisibility();
     });
@@ -102,6 +110,20 @@ export class AuthComponent {
       gate.setAttribute('role', 'dialog');
       gate.setAttribute('aria-modal', 'true');
       gate.setAttribute('aria-labelledby', 'authGateTitle');
+      document.body.appendChild(gate);
+    }
+
+    const isPendingOrPaused = Boolean(this.user && !this.user.authorized);
+
+    if (isPendingOrPaused) {
+      const isPaused = this.user.reason === 'account_paused' || this.user.reason === 'nutritionist_paused';
+      const titleText = isPaused ? 'Tu cuenta está pausada' : 'Cuenta pendiente de habilitación';
+      const descText = this.user.reason === 'nutritionist_paused'
+        ? 'El consultorio de tu nutricionista está pausado temporalmente. Contactalo para restablecer tu acceso.'
+        : isPaused
+          ? 'Tu acceso a Antirrecetario fue pausado temporalmente. Consultá con tu nutricionista o el administrador.'
+          : 'El acceso a Antirrecetario es por invitación. Pedile a tu nutricionista o al administrador que habilite este correo:';
+
       gate.innerHTML = `
         <div class="auth-gate-card">
           <div class="auth-gate-brand">
@@ -114,12 +136,12 @@ export class AuthComponent {
             </svg>
             <span class="auth-gate-brand-name">Antirrecetario</span>
           </div>
-          <h2 id="authGateTitle" class="auth-gate-title">Iniciá sesión para entrar</h2>
-          <p class="auth-gate-desc">
-            Accedé con tu cuenta de Google para armar tus platos con IA y guardar tus combinaciones privadas.
-          </p>
-          <div id="googleGateSignInSlot" class="google-signin-slot">
-            <span class="auth-loading-text">Cargando botón de Google...</span>
+          <h2 id="authGateTitle" class="auth-gate-title">${titleText}</h2>
+          <p class="auth-gate-desc">${descText}</p>
+          <div class="auth-pending-email">${this._escapeHtml(this.user.email)}</div>
+          <div class="auth-pending-actions">
+            <button type="button" id="btnRetryAccess" class="btn btn-primary btn-sm">Ya me habilitaron · Reintentar</button>
+            <button type="button" id="btnPendingLogout" class="btn btn-secondary btn-sm">Cambiar de cuenta</button>
           </div>
           <div class="auth-gate-links">
             <a href="/">Volver al inicio</a>
@@ -128,8 +150,50 @@ export class AuthComponent {
           </div>
         </div>
       `;
-      document.body.appendChild(gate);
+
+      const btnRetry = gate.querySelector('#btnRetryAccess');
+      if (btnRetry) {
+        btnRetry.addEventListener('click', async () => {
+          await this.init();
+          if (this.isAuthorized() && this.onAuthenticated) {
+            await this.onAuthenticated(this.user);
+          }
+        });
+      }
+      const btnLogout = gate.querySelector('#btnPendingLogout');
+      if (btnLogout) {
+        btnLogout.addEventListener('click', () => this.logout());
+      }
+      gate.hidden = false;
+      return;
     }
+
+    gate.innerHTML = `
+      <div class="auth-gate-card">
+        <div class="auth-gate-brand">
+          <svg width="44" height="44" viewBox="0 0 140 140" fill="none" aria-hidden="true">
+            <circle cx="70" cy="70" r="64" fill="#ffffff" stroke="#1c1917" stroke-width="6"/>
+            <path d="M 64 20 A 46 46 0 0 0 24 60 L 64 60 Z" fill="#1c1917"/>
+            <path d="M 76 60 L 116 60 A 46 46 0 0 0 76 20 Z" fill="#1c1917"/>
+            <path d="M 24 76 A 46 46 0 0 0 64 116 L 64 76 Z" fill="#1c1917"/>
+            <path d="M 76 76 L 76 116 A 46 46 0 0 0 116 76 Z" fill="#1c1917"/>
+          </svg>
+          <span class="auth-gate-brand-name">Antirrecetario</span>
+        </div>
+        <h2 id="authGateTitle" class="auth-gate-title">Iniciá sesión para entrar</h2>
+        <p class="auth-gate-desc">
+          Accedé con tu cuenta de Google habilitada para armar tus platos y gestionar tus recetas.
+        </p>
+        <div id="googleGateSignInSlot" class="google-signin-slot">
+          <span class="auth-loading-text">Cargando botón de Google...</span>
+        </div>
+        <div class="auth-gate-links">
+          <a href="/">Volver al inicio</a>
+          <span aria-hidden="true">·</span>
+          <a href="/privacidad" target="_blank" rel="noopener noreferrer">Política de privacidad</a>
+        </div>
+      </div>
+    `;
 
     gate.hidden = false;
     this._renderGoogleButtonWithRetry('googleGateSignInSlot');
@@ -301,18 +365,22 @@ export class AuthComponent {
       }
 
       this.user = data.user;
+      this._syncGlobalUser();
       const modal = document.getElementById('modalGoogleAuth');
       if (modal && modal.open) modal.close();
 
       this.render();
       this.syncGateVisibility();
 
-      if (this.onAuthenticated) {
-        await this.onAuthenticated(this.user);
+      if (this.isAuthorized()) {
+        if (this.onAuthenticated) {
+          await this.onAuthenticated(this.user);
+        }
+        const firstName = (this.user.nombre || this.user.email || '').split(' ')[0];
+        showToast(`Sesión iniciada como ${firstName}`, 'success');
+      } else {
+        showToast('Tu cuenta aún no está habilitada', 'warning');
       }
-
-      const firstName = (this.user.nombre || this.user.email || '').split(' ')[0];
-      showToast(`Sesión iniciada como ${firstName}`, 'success');
     } catch (err) {
       console.error('❌ [Auth]: Error al autenticar con backend:', err);
       showToast('Error de conexión al iniciar sesión', 'error');
@@ -382,6 +450,7 @@ export class AuthComponent {
     } catch (_) {}
 
     this.user = null;
+    this._syncGlobalUser();
     const modal = document.getElementById('modalUserAccount');
     if (modal && modal.open) modal.close();
 

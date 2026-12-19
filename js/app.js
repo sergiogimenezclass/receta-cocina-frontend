@@ -5,6 +5,7 @@ import { PlannerComponent } from './components/planner.js';
 import { SettingsComponent } from './components/settings.js';
 import { PwaInstallComponent } from './components/pwa-install.js';
 import { AuthComponent } from './components/auth.js';
+import { PanelComponent } from './components/panel.js';
 
 class App {
   constructor() {
@@ -12,11 +13,16 @@ class App {
     this.library = new LibraryComponent('library');
     this.planner = new PlannerComponent('planner');
     this.settings = new SettingsComponent('settings');
+    this.panel = new PanelComponent('panel');
     this.pwaInstall = new PwaInstallComponent('pwa-install-container');
     this.auth = new AuthComponent('auth-container', {
       requireAuth: true,
       onAuthenticated: async () => {
         await this.mountPrivateApp();
+        this.updateRoleNavigation();
+      },
+      onLoggedOut: () => {
+        this.updateRoleNavigation();
       }
     });
 
@@ -30,6 +36,27 @@ class App {
 
     if (this.auth.isAuthorized()) {
       await this.mountPrivateApp();
+      this.updateRoleNavigation();
+    }
+  }
+
+  updateRoleNavigation() {
+    const tabPanel = document.getElementById('navTabPanel');
+    const tabPanelLabel = document.getElementById('navTabPanelLabel');
+    if (!tabPanel) return;
+
+    const role = this.auth.user?.role;
+    if (role === 'superadmin' || role === 'nutritionist') {
+      tabPanel.hidden = false;
+      if (tabPanelLabel) {
+        tabPanelLabel.textContent = role === 'superadmin' ? 'Admin' : 'Pacientes';
+      }
+      tabPanel.title = role === 'superadmin' ? 'Panel de Nutricionistas' : 'Mis Pacientes y Cupos';
+    } else {
+      tabPanel.hidden = true;
+      if (this.currentTab === 'panel') {
+        this.switchTab('assembler');
+      }
     }
   }
 
@@ -41,6 +68,7 @@ class App {
     await this.library.init();
     await this.planner.init();
     await this.settings.init();
+    await this.panel.init(this.auth.user);
     this.pwaInstall.render();
     this.bindEvents();
   }
@@ -131,6 +159,7 @@ class App {
     if (tabId === 'library') await this.library.init();
     if (tabId === 'planner') await this.planner.init();
     if (tabId === 'settings') await this.settings.init();
+    if (tabId === 'panel') await this.panel.init(this.auth.user);
   }
 }
 

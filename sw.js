@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'antirecetario-shell-v6';
+const SHELL_CACHE = 'antirecetario-shell-v7';
 const IMAGE_CACHE = 'antirecetario-images-v1';
 
 // Recursos esenciales SOLO de la aplicación PWA (/app), sin incluir la landing page
@@ -12,6 +12,7 @@ const PRECACHE_ASSETS = [
   '/css/glassmorphism.css',
   '/js/app.js',
   '/js/components/auth.js',
+  '/js/components/panel.js',
   '/js/components/assembler.js',
   '/js/components/library.js',
   '/js/components/planner.js',
@@ -73,8 +74,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // B. Fotos del catálogo (img/platos/) e íconos: Cache First con almacenamiento en tiempo de ejecución
-  if (url.pathname.includes('/img/platos/') || url.pathname.includes('/img/icons/')) {
+  // B. Fotos del catálogo (img/platos/), generadas con IA e íconos: Cache First con almacenamiento en tiempo de ejecución
+  if (url.pathname.includes('/img/platos/') || url.pathname.includes('/img/icons/') || url.pathname.startsWith('/generated-images/')) {
     event.respondWith(
       caches.open(IMAGE_CACHE).then(async (cache) => {
         const cached = await cache.match(event.request);

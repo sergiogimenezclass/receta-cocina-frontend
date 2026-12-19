@@ -146,6 +146,7 @@ export class AssemblerComponent {
                   <span>📸</span> <span>Ver foto real</span>
                 </button>
               ` : ''}
+              ${!this.matchedPlateImage && (this.hasCategorySelected('Proteina') || this.hasCategorySelected('Vegetal') || this.hasCategorySelected('Carbohidrato') || this.hasCategorySelected('Grasa')) ? this._renderGeneratePhotoButton() : ''}
             </div>
 
             <!-- 4. Botón de Modo Cocina -->
@@ -331,6 +332,83 @@ export class AssemblerComponent {
       ? this.selected[category]
       : (this.selected[category] ? [this.selected[category]] : []);
     return ids.length > 0;
+  }
+
+  _renderGeneratePhotoButton() {
+    const quota = typeof window !== 'undefined' ? window.__ANTIRRECETARIO_USER__?.image_quota : null;
+    if (quota && !quota.unlimited && !quota.can_generate) {
+      return `
+        <button type="button" id="btnGeneratePlateImage" class="btn-toggle-plate-view btn-generate-ai-photo" disabled title="Alcanzaste el límite mensual de fotos con IA">
+          <span>🖼️</span> <span>Sin cupo mensual de fotos IA</span>
+        </button>
+      `;
+    }
+    const suffix = quota && !quota.unlimited && typeof quota.remaining === 'number'
+      ? ` · ${quota.remaining} disp.`
+      : '';
+    return `
+      <button type="button" id="btnGeneratePlateImage" class="btn-toggle-plate-view btn-generate-ai-photo" title="Generar una foto realista con IA para este plato">
+        <span>✨</span> <span>Generar foto con IA${suffix}</span>
+      </button>
+    `;
+  }
+
+  async handleGenerateAiPhoto(btnEl) {
+    if (!btnEl || btnEl.disabled) return;
+    const allComponents = await storage.getComponents();
+    const selectedIds = [
+      ...(Array.isArray(this.selected.Proteina) ? this.selected.Proteina : []),
+      ...(Array.isArray(this.selected.Vegetal) ? this.selected.Vegetal : []),
+      ...(Array.isArray(this.selected.Carbohidrato) ? this.selected.Carbohidrato : []),
+      ...(Array.isArray(this.selected.Grasa) ? this.selected.Grasa : []),
+    ];
+    const ingredients = allComponents
+      .filter(c => selectedIds.includes(c.id))
+      .map(c => c.nombre);
+
+    const prevHtml = btnEl.innerHTML;
+    btnEl.disabled = true;
+    btnEl.innerHTML = '<span>⌛</span> <span>Generando foto...</span>';
+
+    try {
+      const res = await fetch('/api/images/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          plate_name: this.plateName || 'Plato casero equilibrado',
+          ingredients,
+          modo: this.plateMode || 'caliente',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+        showToast('Iniciá sesión para generar fotos', 'warning');
+        return;
+      }
+      if (!res.ok || !data.image_url) {
+        showToast(data.detail || 'No se pudo generar la foto con IA', 'warning');
+        return;
+      }
+
+      if (data.quota && typeof window !== 'undefined' && window.__ANTIRRECETARIO_USER__) {
+        window.__ANTIRRECETARIO_USER__.image_quota = data.quota;
+      }
+      this.matchedPlateImage = data.image_url;
+      this.showPhotoView = true;
+      await this.render();
+      this.bindEvents();
+      showToast('✨ Foto generada con IA', 'success');
+    } catch (err) {
+      console.warn('Error generando foto IA:', err);
+      showToast('Error de conexión al generar la foto', 'error');
+    } finally {
+      if (btnEl && btnEl.isConnected) {
+        btnEl.disabled = false;
+        btnEl.innerHTML = prevHtml;
+      }
+    }
   }
 
   getQuadrantEmoji(category, allComponents, defaultEmoji) {
@@ -1272,6 +1350,12 @@ export class AssemblerComponent {
         await this.render();
         this.bindEvents();
       });
+    }
+
+    // 4b-bis. Generar foto con IA (cuando el plato no tiene foto en el catálogo)
+    const btnGenPhoto = this.container.querySelector('#btnGeneratePlateImage');
+    if (btnGenPhoto) {
+      btnGenPhoto.addEventListener('click', () => this.handleGenerateAiPhoto(btnGenPhoto));
     }
 
     // 4c. Zoom de Foto del Plato (<dialog id="modalPlateZoom">)

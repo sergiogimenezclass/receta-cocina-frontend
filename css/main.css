@@ -413,7 +413,8 @@ footer.app-footer {
   /* Pestañas secundarias scrolleables de forma independiente */
   #library.tab-pane.active,
   #planner.tab-pane.active,
-  #settings.tab-pane.active {
+  #settings.tab-pane.active,
+  #panel.tab-pane.active {
     display: block;
     overflow-y: auto;
     padding: 0.85rem;
