@@ -1,3 +1,4 @@
+import json
 import uuid
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -11,6 +12,14 @@ from app.services.access_service import access_service, current_month_key, norma
 from app.services.image_gen_service import image_gen_service
 
 router = APIRouter(prefix="/images", tags=["Generación de Imágenes IA"])
+
+def _first_id(quads: dict, key: str):
+    vals = quads.get(key) or []
+    return vals[0] if isinstance(vals, list) and len(vals) > 0 else None
+
+def _second_id(quads: dict, key: str):
+    vals = quads.get(key) or []
+    return vals[1] if isinstance(vals, list) and len(vals) > 1 else None
 
 @router.get("/quota", response_model=ImageQuotaRead)
 def get_my_image_quota(
@@ -27,8 +36,9 @@ async def generate_plate_image(
     session: Session = Depends(get_session)
 ):
     """
-    Genera una foto nueva con IA para un plato y descuenta 1 unidad del cupo mensual
-    del paciente y de la bolsa mensual de su nutricionista.
+    Genera una foto nueva con IA para un plato, descuenta 1 unidad del cupo mensual
+    y guarda el registro completo (prompt usuario, salida IA, prompt de imagen y cuadrantes)
+    en estado 'pending' para revisión previa antes de incorporarlo al catálogo maestro.
     """
     access = access_service.resolve_user_access(session, current_user)
     quota = access["image_quota"]
@@ -41,26 +51,52 @@ async def generate_plate_image(
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=detail)
 
     try:
-        image_url = await image_gen_service.generate_plate_image(
+        gen_result = await image_gen_service.generate_plate_image(
             plate_name=req.plate_name,
             ingredients=req.ingredients,
             modo=req.modo,
         )
+        if isinstance(gen_result, tuple):
+            image_url, image_prompt = gen_result
+        else:
+            image_url = gen_result
+            image_prompt = image_gen_service.build_plate_prompt(req.plate_name, req.ingredients, req.modo)
     except Exception as err:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=f"No se pudo generar la imagen con IA: {err}"
         )
 
+    modo = req.modo.lower() if req.modo and req.modo.lower() in ("caliente", "frio") else "caliente"
+    quads = req.quadrants or {}
+    ai_payload = {
+        "titulo": req.plate_name.strip(),
+        "pasos": req.ai_steps or [],
+        "ingredients": req.ingredients or [],
+        "quadrants": quads,
+        "modo": modo,
+    }
+
     mk = current_month_key()
+    log_id = f"img_{uuid.uuid4().hex[:12]}"
     log_entry = ImageGenerationLog(
-        id=f"img_{uuid.uuid4().hex[:12]}",
+        id=log_id,
         user_id=current_user.id,
         user_email=normalize_email(current_user.email),
         nutritionist_email=access["nutritionist_email"],
         month_key=mk,
         plate_name=req.plate_name.strip(),
         image_url=image_url,
+        user_prompt=(req.user_prompt or "").strip(),
+        ai_response_json=json.dumps(ai_payload, ensure_ascii=False),
+        image_prompt=image_prompt,
+        modo=modo,
+        proteina_id=_first_id(quads, "Proteina"),
+        carbo_id=_first_id(quads, "Carbohidrato"),
+        vegetal_id=_first_id(quads, "Vegetal"),
+        vegetal_secundario_id=_second_id(quads, "Vegetal"),
+        grasa_id=_first_id(quads, "Grasa"),
+        review_status="pending",
         created_at=datetime.now(timezone.utc).isoformat(),
     )
     session.add(log_entry)
@@ -69,6 +105,8 @@ async def generate_plate_image(
     updated_access = access_service.resolve_user_access(session, current_user)
     return ImageGenerateResponse(
         ok=True,
+        log_id=log_id,
         image_url=image_url,
+        review_status="pending",
         quota=ImageQuotaRead(**updated_access["image_quota"]),
     )

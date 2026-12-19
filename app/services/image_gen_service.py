@@ -77,7 +77,7 @@ class ImageGenerationService:
 
         raise RuntimeError(last_err or "No se pudo generar la imagen con Gemini")
 
-    async def generate_plate_image(self, plate_name: str, ingredients: List[str], modo: str = "caliente") -> str:
+    async def generate_plate_image(self, plate_name: str, ingredients: List[str], modo: str = "caliente") -> Tuple[str, str]:
         prompt = self.build_plate_prompt(plate_name, ingredients, modo)
         img_bytes, ext = await self._call_gemini_image_api(prompt)
 
@@ -87,6 +87,6 @@ class ImageGenerationService:
         with open(file_path, "wb") as f:
             f.write(img_bytes)
 
-        return f"/generated-images/{filename}"
+        return f"/generated-images/{filename}", prompt
 
 image_gen_service = ImageGenerationService()

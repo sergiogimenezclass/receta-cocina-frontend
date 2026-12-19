@@ -23,6 +23,27 @@ def _run_lightweight_migrations():
             if cols and "user_id" not in col_names:
                 conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN user_id VARCHAR"))
 
+        img_cols = conn.execute(text("PRAGMA table_info(image_generation_logs)")).fetchall()
+        if img_cols:
+            existing_img_cols = {row[1] for row in img_cols}
+            extra_img_columns = [
+                ("user_prompt", "VARCHAR DEFAULT ''"),
+                ("ai_response_json", "VARCHAR DEFAULT '{}'"),
+                ("image_prompt", "VARCHAR DEFAULT ''"),
+                ("modo", "VARCHAR DEFAULT 'caliente'"),
+                ("proteina_id", "VARCHAR"),
+                ("carbo_id", "VARCHAR"),
+                ("vegetal_id", "VARCHAR"),
+                ("vegetal_secundario_id", "VARCHAR"),
+                ("grasa_id", "VARCHAR"),
+                ("review_status", "VARCHAR DEFAULT 'pending'"),
+                ("approved_catalog_plate_id", "VARCHAR"),
+                ("reviewed_at", "VARCHAR"),
+            ]
+            for col_name, col_def in extra_img_columns:
+                if col_name not in existing_img_cols:
+                    conn.execute(text(f"ALTER TABLE image_generation_logs ADD COLUMN {col_name} {col_def}"))
+
 def init_db():
     SQLModel.metadata.create_all(engine)
     _run_lightweight_migrations()

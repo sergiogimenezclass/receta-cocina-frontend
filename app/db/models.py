@@ -94,4 +94,16 @@ class ImageGenerationLog(SQLModel, table=True):
     month_key: str = Field(index=True)  # YYYY-MM
     plate_name: str = Field(default="")
     image_url: str = Field(default="")
+    user_prompt: str = Field(default="")
+    ai_response_json: str = Field(default="{}")
+    image_prompt: str = Field(default="")
+    modo: str = Field(default="caliente")
+    proteina_id: Optional[str] = Field(default=None)
+    carbo_id: Optional[str] = Field(default=None)
+    vegetal_id: Optional[str] = Field(default=None)
+    vegetal_secundario_id: Optional[str] = Field(default=None)
+    grasa_id: Optional[str] = Field(default=None)
+    review_status: str = Field(default="pending", index=True)  # pending | approved | rejected
+    approved_catalog_plate_id: Optional[str] = Field(default=None)
+    reviewed_at: Optional[str] = Field(default=None)
     created_at: str = Field(default="")

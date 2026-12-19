@@ -21,6 +21,17 @@ class CatalogMatcherService:
     def reload_cache(self, session: Session):
         self._cached_plates = list(session.exec(select(CatalogPlate)).all())
 
+    def _image_file_exists(self, imagen_url: str) -> bool:
+        if not imagen_url or not imagen_url.strip():
+            return False
+        clean = imagen_url.strip()
+        if clean.startswith("/generated-images/"):
+            rel = os.path.join("data", "generated_images", clean[len("/generated-images/"):])
+            return os.path.exists(rel)
+        if clean.startswith("/"):
+            clean = clean.lstrip("/")
+        return os.path.exists(clean)
+
     def find_best_match(
         self,
         session: Session,
@@ -90,9 +101,7 @@ class CatalogMatcherService:
                 matched_criteria.append("modo")
 
             has_image = bool(plate.imagen_url and len(plate.imagen_url.strip()) > 0)
-            file_exists = False
-            if has_image:
-                file_exists = os.path.exists(plate.imagen_url)
+            file_exists = self._image_file_exists(plate.imagen_url) if has_image else False
 
             # Priorizar mayor puntaje; ante empate, priorizar el que tenga archivo real
             if (
