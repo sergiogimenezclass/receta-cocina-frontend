@@ -6,6 +6,14 @@ class Settings(BaseSettings):
     DEEPSEEK_API_KEY: str = ""
     DEEPSEEK_MODEL: str = "deepseek-chat"
     GEMINI_API_KEY: str = ""
+    IMAGE_PROVIDER: str = "stability"  # "stability" | "cloudflare" | "gemini"
+    STABILITY_API_KEY: str = ""
+    STABILITY_MODEL: str = "sd3.5-flash"  # "sd3.5-flash" | "core" | "sd3.5-medium" | "sd3.5-large-turbo" | "sd3.5-large" | "ultra"
+    CLOUDFLARE_ACCOUNT_ID: str = ""
+    CLOUDFLARE_API_TOKEN: str = ""
+    CLOUDFLARE_IMAGE_MODEL: str = "@cf/black-forest-labs/flux-2-klein-4b"
+    CLOUDFLARE_IMAGE_SIZE: int = 1024
+    GEMINI_IMAGE_MODEL: str = "gemini-3.1-flash-image"
     HOST: str = "127.0.0.1"
     PORT: int = 8001
     DEBUG: bool = True
@@ -48,6 +56,15 @@ if not settings.DEEPSEEK_API_KEY and "DEEPSEEK_API_KEY" in os.environ:
 
 if not settings.GEMINI_API_KEY and "GEMINI_API_KEY" in os.environ:
     settings.GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
+
+if not settings.STABILITY_API_KEY and "STABILITY_API_KEY" in os.environ:
+    settings.STABILITY_API_KEY = os.environ["STABILITY_API_KEY"]
+
+if not settings.CLOUDFLARE_ACCOUNT_ID and "CLOUDFLARE_ACCOUNT_ID" in os.environ:
+    settings.CLOUDFLARE_ACCOUNT_ID = os.environ["CLOUDFLARE_ACCOUNT_ID"]
+
+if not settings.CLOUDFLARE_API_TOKEN and "CLOUDFLARE_API_TOKEN" in os.environ:
+    settings.CLOUDFLARE_API_TOKEN = os.environ["CLOUDFLARE_API_TOKEN"]
 
 if not settings.GOOGLE_CLIENT_ID and "GOOGLE_CLIENT_ID" in os.environ:
     settings.GOOGLE_CLIENT_ID = os.environ["GOOGLE_CLIENT_ID"]
