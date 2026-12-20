@@ -89,3 +89,17 @@ class ApprovePhotoRequest(BaseModel):
 
 class BatchApprovePhotosRequest(BaseModel):
     ids: List[str] = Field(..., min_length=1)
+
+class SystemAlertRead(BaseModel):
+    id: str
+    severity: str
+    category: str
+    title: str
+    message: str
+    user_email: Optional[str] = None
+    plate_name: Optional[str] = None
+    details: dict
+    resolved: bool
+    resolved_at: Optional[str] = None
+    notified_externally: bool
+    created_at: str

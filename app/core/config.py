@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     CLOUDFLARE_IMAGE_MODEL: str = "@cf/black-forest-labs/flux-2-klein-4b"
     CLOUDFLARE_IMAGE_SIZE: int = 1024
     GEMINI_IMAGE_MODEL: str = "gemini-3.1-flash-image"
+    ALERT_TELEGRAM_BOT_TOKEN: str = ""
+    ALERT_TELEGRAM_CHAT_ID: str = ""
+    ALERT_WEBHOOK_URL: str = ""
     HOST: str = "127.0.0.1"
     PORT: int = 8001
     DEBUG: bool = True
@@ -65,6 +68,15 @@ if not settings.CLOUDFLARE_ACCOUNT_ID and "CLOUDFLARE_ACCOUNT_ID" in os.environ:
 
 if not settings.CLOUDFLARE_API_TOKEN and "CLOUDFLARE_API_TOKEN" in os.environ:
     settings.CLOUDFLARE_API_TOKEN = os.environ["CLOUDFLARE_API_TOKEN"]
+
+if not settings.ALERT_TELEGRAM_BOT_TOKEN and "ALERT_TELEGRAM_BOT_TOKEN" in os.environ:
+    settings.ALERT_TELEGRAM_BOT_TOKEN = os.environ["ALERT_TELEGRAM_BOT_TOKEN"]
+
+if not settings.ALERT_TELEGRAM_CHAT_ID and "ALERT_TELEGRAM_CHAT_ID" in os.environ:
+    settings.ALERT_TELEGRAM_CHAT_ID = os.environ["ALERT_TELEGRAM_CHAT_ID"]
+
+if not settings.ALERT_WEBHOOK_URL and "ALERT_WEBHOOK_URL" in os.environ:
+    settings.ALERT_WEBHOOK_URL = os.environ["ALERT_WEBHOOK_URL"]
 
 if not settings.GOOGLE_CLIENT_ID and "GOOGLE_CLIENT_ID" in os.environ:
     settings.GOOGLE_CLIENT_ID = os.environ["GOOGLE_CLIENT_ID"]

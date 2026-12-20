@@ -1,13 +1,15 @@
 import base64
+from contextvars import ContextVar
 import os
 import re
 import unicodedata
 import uuid
-from typing import List, Tuple
+from typing import Any, Dict, List, Tuple
 import httpx
 from app.core.config import settings
 
 GENERATED_IMAGES_DIR = os.path.join("data", "generated_images")
+_last_generation_meta: ContextVar[Dict[str, Any]] = ContextVar("_last_generation_meta", default={})
 
 # Mapeo de ingredientes cotidianos argentinos al inglés para maximizar fidelidad visual
 # en modelos entrenados principalmente en inglés (Stability SD3.5 / Core y Cloudflare FLUX.2).
@@ -302,6 +304,12 @@ class ImageGenerationService:
             return await self._call_gemini_image_api(prompt)
         raise ValueError(f"Proveedor de imágenes no soportado: {provider}")
 
+    def reset_generation_meta(self) -> None:
+        _last_generation_meta.set({})
+
+    def get_last_generation_meta(self) -> Dict[str, Any]:
+        return dict(_last_generation_meta.get() or {})
+
     async def generate_plate_image(self, plate_name: str, ingredients: List[str], modo: str = "caliente") -> Tuple[str, str]:
         prompt = self.build_plate_prompt(plate_name, ingredients, modo)
         providers = self.get_provider_chain()
@@ -309,12 +317,20 @@ class ImageGenerationService:
 
         img_bytes = None
         ext = "jpg"
+        provider_used = None
         for provider in providers:
             try:
                 img_bytes, ext = await self._call_provider(provider, prompt)
+                provider_used = provider
                 break
             except Exception as exc:
                 errors.append(f"{provider}: {exc}")
+
+        _last_generation_meta.set({
+            "providers_tried": providers,
+            "provider_used": provider_used,
+            "fallback_errors": list(errors),
+        })
 
         if not img_bytes:
             raise RuntimeError(" | ".join(errors) or "No se pudo generar la imagen con ningún proveedor configurado")

@@ -9,6 +9,7 @@ from app.db.session import get_session
 from app.schemas.auth import ImageQuotaRead
 from app.schemas.images import ImageGenerateRequest, ImageGenerateResponse
 from app.services.access_service import access_service, current_month_key, normalize_email
+from app.services.alert_service import alert_service
 from app.services.image_gen_service import image_gen_service
 
 router = APIRouter(prefix="/images", tags=["Generación de Imágenes IA"])
@@ -50,6 +51,7 @@ async def generate_plate_image(
             detail = "Alcanzaste tu límite mensual de imágenes generadas con IA."
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=detail)
 
+    image_gen_service.reset_generation_meta()
     try:
         gen_result = await image_gen_service.generate_plate_image(
             plate_name=req.plate_name,
@@ -62,9 +64,44 @@ async def generate_plate_image(
             image_url = gen_result
             image_prompt = image_gen_service.build_plate_prompt(req.plate_name, req.ingredients, req.modo)
     except Exception as err:
+        meta = image_gen_service.get_last_generation_meta()
+        await alert_service.record_and_notify(
+            session=session,
+            severity="error",
+            category="image_generation_failed",
+            title="Fallo al generar foto IA",
+            message=str(err),
+            user_email=normalize_email(current_user.email),
+            plate_name=req.plate_name.strip(),
+            details={
+                "providers_tried": meta.get("providers_tried") or image_gen_service.get_provider_chain(),
+                "errors": meta.get("fallback_errors") or [str(err)],
+                "ingredients": req.ingredients or [],
+                "modo": req.modo,
+            },
+        )
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=f"No se pudo generar la imagen con IA: {err}"
+        )
+
+    meta = image_gen_service.get_last_generation_meta()
+    fallback_errors = meta.get("fallback_errors") or []
+    if fallback_errors:
+        provider_used = meta.get("provider_used") or "respaldo"
+        await alert_service.record_and_notify(
+            session=session,
+            severity="warning",
+            category="image_provider_fallback",
+            title=f"Fallback de imagen activado (usó {provider_used})",
+            message=" | ".join(fallback_errors),
+            user_email=normalize_email(current_user.email),
+            plate_name=req.plate_name.strip(),
+            details={
+                "provider_used": provider_used,
+                "providers_tried": meta.get("providers_tried") or [],
+                "errors": fallback_errors,
+            },
         )
 
     modo = req.modo.lower() if req.modo and req.modo.lower() in ("caliente", "frio") else "caliente"

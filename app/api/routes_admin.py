@@ -6,7 +6,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlmodel import Session, select
 from app.api.deps import require_superadmin
-from app.db.models import AuthorizedAccount, CatalogPlate, ImageGenerationLog, User
+from app.db.models import AuthorizedAccount, CatalogPlate, ImageGenerationLog, SystemAlert, User
 from app.db.session import get_session
 from app.schemas.panel import (
     ApprovePhotoRequest,
@@ -15,8 +15,10 @@ from app.schemas.panel import (
     NutritionistCreate,
     NutritionistRead,
     NutritionistUpdate,
+    SystemAlertRead,
 )
 from app.services.access_service import access_service, current_month_key, normalize_email
+from app.services.alert_service import alert_service
 from app.services.matcher_service import matcher_service
 
 router = APIRouter(prefix="/admin", tags=["Panel Superadmin"])
@@ -365,4 +367,95 @@ def export_approved_catalog_plates(
         })
 
     return {"total": len(exported), "platos": exported}
+
+
+# ============================================================
+# Alertas del Sistema (fallos o fallback en generación de fotos IA)
+# ============================================================
+
+def _serialize_alert(alert: SystemAlert) -> SystemAlertRead:
+    try:
+        details = json.loads(alert.details_json or "{}")
+    except Exception:
+        details = {}
+    return SystemAlertRead(
+        id=alert.id,
+        severity=alert.severity,
+        category=alert.category,
+        title=alert.title,
+        message=alert.message,
+        user_email=alert.user_email,
+        plate_name=alert.plate_name,
+        details=details,
+        resolved=alert.resolved,
+        resolved_at=alert.resolved_at,
+        notified_externally=alert.notified_externally,
+        created_at=alert.created_at,
+    )
+
+@router.get("/alerts")
+def list_system_alerts(
+    status: str = Query(default="open", pattern="^(open|resolved|all)$"),
+    _admin: User = Depends(require_superadmin),
+    session: Session = Depends(get_session)
+):
+    stmt = select(SystemAlert)
+    if status == "open":
+        stmt = stmt.where(SystemAlert.resolved == False)
+    elif status == "resolved":
+        stmt = stmt.where(SystemAlert.resolved == True)
+    alerts = session.exec(stmt.order_by(SystemAlert.created_at.desc()).limit(100)).all()
+    open_count = len(session.exec(select(SystemAlert).where(SystemAlert.resolved == False)).all())
+    return {
+        "open_count": open_count,
+        "external_channel_configured": alert_service.has_external_channel(),
+        "alerts": [_serialize_alert(a) for a in alerts],
+    }
+
+@router.post("/alerts/{alert_id}/resolve", response_model=SystemAlertRead)
+def resolve_system_alert(
+    alert_id: str,
+    _admin: User = Depends(require_superadmin),
+    session: Session = Depends(get_session)
+):
+    alert = session.get(SystemAlert, alert_id)
+    if not alert:
+        raise HTTPException(status_code=404, detail="Alerta no encontrada.")
+    alert.resolved = True
+    alert.resolved_at = datetime.now(timezone.utc).isoformat()
+    session.add(alert)
+    session.commit()
+    session.refresh(alert)
+    return _serialize_alert(alert)
+
+@router.post("/alerts/resolve-all")
+def resolve_all_system_alerts(
+    _admin: User = Depends(require_superadmin),
+    session: Session = Depends(get_session)
+):
+    open_alerts = session.exec(select(SystemAlert).where(SystemAlert.resolved == False)).all()
+    now = datetime.now(timezone.utc).isoformat()
+    for alert in open_alerts:
+        alert.resolved = True
+        alert.resolved_at = now
+        session.add(alert)
+    if open_alerts:
+        session.commit()
+    return {"ok": True, "resolved_count": len(open_alerts)}
+
+@router.post("/alerts/test", response_model=SystemAlertRead)
+async def send_test_alert(
+    admin: User = Depends(require_superadmin),
+    session: Session = Depends(get_session)
+):
+    alert = await alert_service.record_and_notify(
+        session=session,
+        severity="info",
+        category="test_alert",
+        title="Prueba de alerta del sistema",
+        message="Verificación manual del canal de alertas de Antirrecetario.",
+        user_email=normalize_email(admin.email),
+        details={"source": "admin_panel_test"},
+    )
+    return _serialize_alert(alert)
 
