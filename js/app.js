@@ -23,7 +23,17 @@ class App {
       },
       onLoggedOut: () => {
         this.updateRoleNavigation();
-      }
+      },
+      onOpenPanel: async (subTab = null) => {
+        if (subTab && this.panel) {
+          this.panel.adminSubTab = subTab;
+        }
+        await this.switchTab('panel');
+      },
+      getInstallState: () => ({
+        canInstall: this.pwaInstall.canInstall(),
+        triggerInstall: () => this.pwaInstall.triggerInstall(),
+      })
     });
 
     this.currentTab = 'assembler';
@@ -67,14 +77,19 @@ class App {
   }
 
   _setAdminAlertBadge(count = 0) {
+    const num = Math.max(0, Number(count) || 0);
     const badge = document.getElementById('navTabPanelAlertBadge');
-    if (!badge) return;
-    if (count > 0) {
-      badge.textContent = count > 99 ? '99+' : String(count);
-      badge.hidden = false;
-    } else {
-      badge.textContent = '0';
-      badge.hidden = true;
+    if (badge) {
+      if (num > 0) {
+        badge.textContent = num > 99 ? '99+' : String(num);
+        badge.hidden = false;
+      } else {
+        badge.textContent = '0';
+        badge.hidden = true;
+      }
+    }
+    if (this.auth && typeof this.auth.setAlertCount === 'function') {
+      this.auth.setAlertCount(num);
     }
   }
 

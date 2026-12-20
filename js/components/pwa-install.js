@@ -42,6 +42,28 @@ export class PwaInstallComponent {
     });
   }
 
+  canInstall() {
+    return Boolean(!this.isInstalled && (this.deferredPrompt || this.isIos));
+  }
+
+  async triggerInstall() {
+    if (this.isInstalled) return false;
+    if (this.deferredPrompt) {
+      this.deferredPrompt.prompt();
+      const { outcome } = await this.deferredPrompt.userChoice;
+      if (outcome === 'accepted') {
+        this.deferredPrompt = null;
+        this.render();
+      }
+      return outcome === 'accepted';
+    }
+    if (this.isIos) {
+      this.showIosGuideModal();
+      return true;
+    }
+    return false;
+  }
+
   render() {
     const container = document.getElementById(this.containerId);
     if (!container) return;

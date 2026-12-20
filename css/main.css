@@ -371,12 +371,18 @@ footer.app-footer {
   }
 
   .header-actions {
-    gap: 0.25rem;
+    gap: 0.4rem;
     flex-shrink: 0;
   }
 
+  /* En móvil, Admin/Pacientes e Instalar viven dentro del menú del Avatar */
+  #navTabPanel,
+  #pwa-install-container {
+    display: none !important;
+  }
+
   nav.app-nav {
-    padding: 3px;
+    padding: 3px 4px;
     gap: 2px;
     border-radius: var(--radius-full);
     overflow: visible;
@@ -385,8 +391,8 @@ footer.app-footer {
   }
 
   .nav-tab {
-    padding: 0.38rem 0.52rem;
-    min-width: 34px;
+    padding: 0.42rem 0.65rem;
+    min-width: 38px;
     justify-content: center;
     font-size: 0.95rem;
     line-height: 1;

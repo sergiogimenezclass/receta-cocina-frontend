@@ -10,12 +10,20 @@ export class AuthComponent {
     this.requireAuth = options.requireAuth !== false;
     this.onAuthenticated = typeof options.onAuthenticated === 'function' ? options.onAuthenticated : null;
     this.onLoggedOut = typeof options.onLoggedOut === 'function' ? options.onLoggedOut : null;
+    this.onOpenPanel = typeof options.onOpenPanel === 'function' ? options.onOpenPanel : null;
+    this.getInstallState = typeof options.getInstallState === 'function' ? options.getInstallState : null;
 
     this.googleClientId = '';
     this.enabled = false;
     this.user = null;
+    this.alertCount = 0;
     this._gsiInitialized = false;
     this._unauthorizedListenerBound = false;
+  }
+
+  setAlertCount(count = 0) {
+    this.alertCount = Math.max(0, Number(count) || 0);
+    this.render();
   }
 
   isAuthorized() {
@@ -220,10 +228,15 @@ export class AuthComponent {
         ? `<img src="${this._escapeHtml(this.user.avatar_url)}" alt="${firstName}" class="auth-avatar-img" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';"><span class="auth-avatar-fallback" style="display:none;">${initials}</span>`
         : `<span class="auth-avatar-fallback">${initials}</span>`;
 
+      const alertDotHtml = (this.user.role === 'superadmin' && this.alertCount > 0)
+        ? `<span class="auth-avatar-alert-dot" aria-label="${this.alertCount} alertas activas">${this.alertCount > 9 ? '9+' : this.alertCount}</span>`
+        : '';
+
       container.innerHTML = `
         <button type="button" id="btnAuthAccount" class="btn-auth-user" aria-label="Cuenta de ${firstName}" title="${this._escapeHtml(this.user.email)}">
           <span class="auth-avatar-wrap">${avatarHtml}</span>
           <span class="auth-user-name">${firstName}</span>
+          ${alertDotHtml}
         </button>
       `;
 
@@ -406,6 +419,61 @@ export class AuthComponent {
       ? `<img src="${this._escapeHtml(this.user.avatar_url)}" alt="${this._escapeHtml(this.user.nombre)}" class="auth-account-avatar-img" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';"><span class="auth-account-avatar-fallback" style="display:none;">${initials}</span>`
       : `<span class="auth-account-avatar-fallback">${initials}</span>`;
 
+    const role = this.user.role || 'patient';
+    const roleLabel = role === 'superadmin' ? 'Administrador' : (role === 'nutritionist' ? 'Nutricionista' : 'Paciente');
+    const installState = this.getInstallState ? this.getInstallState() : { canInstall: false };
+    const showAdminMenu = (role === 'superadmin' || role === 'nutritionist') && this.onOpenPanel;
+
+    const menuItems = [];
+    if (showAdminMenu) {
+      const panelLabel = role === 'superadmin' ? 'Panel de Administración' : 'Mis Pacientes y Cupos';
+      menuItems.push(`
+        <button type="button" id="btnAccountOpenPanel" class="auth-menu-item">
+          <span class="auth-menu-item-left">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+              <circle cx="9" cy="7" r="4"/>
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            </svg>
+            <span>${panelLabel}</span>
+          </span>
+          <span class="auth-menu-arrow" aria-hidden="true">›</span>
+        </button>
+      `);
+      if (role === 'superadmin' && this.alertCount > 0) {
+        menuItems.push(`
+          <button type="button" id="btnAccountOpenAlerts" class="auth-menu-item is-alert">
+            <span class="auth-menu-item-left">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/>
+                <line x1="12" y1="17" x2="12.01" y2="17"/>
+              </svg>
+              <span>Alertas del sistema</span>
+            </span>
+            <span class="panel-count-badge is-danger">${this.alertCount}</span>
+          </button>
+        `);
+      }
+    }
+
+    if (installState?.canInstall) {
+      menuItems.push(`
+        <button type="button" id="btnAccountInstallPwa" class="auth-menu-item">
+          <span class="auth-menu-item-left">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span>Instalar aplicación</span>
+          </span>
+          <span class="auth-menu-arrow" aria-hidden="true">›</span>
+        </button>
+      `);
+    }
+
     modal.innerHTML = `
       <div class="modal-dialog-inner auth-modal-inner">
         <div class="modal-dialog-header">
@@ -419,8 +487,10 @@ export class AuthComponent {
           <div class="auth-account-info">
             <div class="auth-account-name">${this._escapeHtml(this.user.nombre)}</div>
             <div class="auth-account-email">${this._escapeHtml(this.user.email)}</div>
+            <span class="panel-status-pill synced" style="margin-top:0.25rem;display:inline-block;">${roleLabel}</span>
           </div>
         </div>
+        ${menuItems.length > 0 ? `<div class="auth-account-menu">${menuItems.join('')}</div>` : ''}
         <div class="auth-account-actions">
           <button type="button" id="btnAuthLogout" class="btn btn-secondary btn-sm">Cerrar sesión</button>
         </div>
@@ -429,6 +499,30 @@ export class AuthComponent {
 
     modal.querySelector('#btnCloseAccountModal').addEventListener('click', () => modal.close());
     modal.querySelector('#btnAuthLogout').addEventListener('click', () => this.logout());
+
+    const btnPanel = modal.querySelector('#btnAccountOpenPanel');
+    if (btnPanel && this.onOpenPanel) {
+      btnPanel.addEventListener('click', () => {
+        modal.close();
+        this.onOpenPanel();
+      });
+    }
+
+    const btnAlerts = modal.querySelector('#btnAccountOpenAlerts');
+    if (btnAlerts && this.onOpenPanel) {
+      btnAlerts.addEventListener('click', () => {
+        modal.close();
+        this.onOpenPanel('alerts');
+      });
+    }
+
+    const btnInstall = modal.querySelector('#btnAccountInstallPwa');
+    if (btnInstall && installState?.triggerInstall) {
+      btnInstall.addEventListener('click', async () => {
+        modal.close();
+        await installState.triggerInstall();
+      });
+    }
 
     if (typeof modal.showModal === 'function' && !modal.open) {
       modal.showModal();
