@@ -3481,5 +3481,78 @@ button.filter-cat-btn.active,
   }
 }
 
+/* --- ALERTAS DE SISTEMA (PANEL SUPERADMIN) --- */
+.nav-alert-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 750;
+  line-height: 1;
+}
+
+.panel-count-badge.is-danger {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.panel-alert-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+.panel-alert-banner strong {
+  display: block;
+  font-size: 0.9rem;
+}
+
+.panel-alert-banner span {
+  font-size: 0.82rem;
+  color: #7f1d1d;
+}
+
+.alert-channel-hint {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  background: #f7f6f4;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 0.65rem 0.85rem;
+}
+
+.alert-card.is-error {
+  border-left: 4px solid #dc2626;
+}
+
+.alert-card.is-warning {
+  border-left: 4px solid #d97706;
+}
+
+.alert-error-box {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text-primary);
+  background: #faf9f7;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+  word-break: break-word;
+}
+
 
 

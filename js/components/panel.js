@@ -13,8 +13,12 @@ export class PanelComponent {
     this.nutritionists = [];
     this.generatedPhotos = [];
     this.pendingPhotosCount = 0;
-    this.adminSubTab = 'nutritionists'; // 'nutritionists' | 'photos'
+    this.alerts = [];
+    this.openAlertsCount = 0;
+    this.externalAlertChannel = false;
+    this.adminSubTab = 'nutritionists'; // 'nutritionists' | 'photos' | 'alerts'
     this.photoStatusFilter = 'pending'; // 'pending' | 'approved' | 'rejected'
+    this.alertStatusFilter = 'open'; // 'open' | 'resolved'
     this.nutriSummary = null;
     this.loading = false;
   }
@@ -48,10 +52,11 @@ export class PanelComponent {
     this.loading = true;
     try {
       if (this.user.role === 'superadmin') {
-        const [nutRes, photosRes, pendingRes] = await Promise.all([
+        const [nutRes, photosRes, pendingRes, alertsRes] = await Promise.all([
           fetch('/api/admin/nutritionists', { credentials: 'same-origin' }),
           fetch(`/api/admin/generated-images?status=${this.photoStatusFilter}`, { credentials: 'same-origin' }),
           fetch('/api/admin/generated-images?status=pending', { credentials: 'same-origin' }),
+          fetch(`/api/admin/alerts?status=${this.alertStatusFilter}`, { credentials: 'same-origin' }),
         ]);
         if (nutRes.ok) {
           this.nutritionists = await nutRes.json();
@@ -62,6 +67,17 @@ export class PanelComponent {
         if (pendingRes.ok) {
           const pendingList = await pendingRes.json();
           this.pendingPhotosCount = Array.isArray(pendingList) ? pendingList.length : 0;
+        }
+        if (alertsRes.ok) {
+          const alertData = await alertsRes.json();
+          this.alerts = Array.isArray(alertData.alerts) ? alertData.alerts : [];
+          this.openAlertsCount = Number(alertData.open_count || 0);
+          this.externalAlertChannel = Boolean(alertData.external_channel_configured);
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('admin:alerts-updated', {
+              detail: { openCount: this.openAlertsCount },
+            }));
+          }
         }
       } else if (this.user.role === 'nutritionist') {
         const res = await fetch('/api/nutritionist/summary', { credentials: 'same-origin' });
@@ -169,10 +185,27 @@ export class PanelComponent {
             <button type="button" class="panel-subtab ${this.adminSubTab === 'photos' ? 'active' : ''}" data-admin-subtab="photos">
               Fotos IA ${this.pendingPhotosCount > 0 ? `<span class="panel-count-badge">${this.pendingPhotosCount}</span>` : ''}
             </button>
+            <button type="button" class="panel-subtab ${this.adminSubTab === 'alerts' ? 'active' : ''}" data-admin-subtab="alerts">
+              Alertas ${this.openAlertsCount > 0 ? `<span class="panel-count-badge is-danger">${this.openAlertsCount}</span>` : ''}
+            </button>
           </div>
         </div>
 
-        ${this.adminSubTab === 'photos' ? this._renderPhotoCurationSection() : `
+        ${this.openAlertsCount > 0 && this.adminSubTab !== 'alerts' ? `
+          <div class="panel-alert-banner" role="alert">
+            <div>
+              <strong>Tenés ${this.openAlertsCount} alerta(s) activa(s) de generación de imágenes.</strong>
+              <span>Revisá si falló un proveedor o se activó el respaldo automático.</span>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" data-admin-subtab="alerts">Ver alertas</button>
+          </div>
+        ` : ''}
+
+        ${this.adminSubTab === 'photos'
+          ? this._renderPhotoCurationSection()
+          : this.adminSubTab === 'alerts'
+            ? this._renderAlertsSection()
+            : `
         <div class="panel-stats-grid">
           <div class="panel-stat-card">
             <span class="panel-stat-label">Nutricionistas activos</span>
@@ -219,6 +252,78 @@ export class PanelComponent {
         </section>
         `}
       </div>
+    `;
+  }
+
+  _renderAlertsSection() {
+    const formatDate = (iso = '') => {
+      if (!iso) return '';
+      try {
+        return new Date(iso).toLocaleString('es-AR', {
+          day: '2-digit', month: '2-digit', year: 'numeric',
+          hour: '2-digit', minute: '2-digit',
+        });
+      } catch {
+        return iso;
+      }
+    };
+
+    const filterButtons = [
+      { key: 'open', label: `Activas (${this.openAlertsCount})` },
+      { key: 'resolved', label: 'Resueltas' },
+    ].map(f => `
+      <button type="button" class="panel-filter-pill ${this.alertStatusFilter === f.key ? 'active' : ''}" data-alert-filter="${f.key}">
+        ${f.label}
+      </button>
+    `).join('');
+
+    const cardsHtml = this.alerts.length === 0
+      ? `<div class="panel-empty">${this.alertStatusFilter === 'open' ? 'No hay alertas activas. La generación de fotos funciona sin incidentes.' : 'Todavía no hay alertas resueltas.'}</div>`
+      : this.alerts.map(a => {
+          const sevClass = a.severity === 'error' ? 'paused' : (a.severity === 'warning' ? 'pending' : 'synced');
+          const sevLabel = a.severity === 'error' ? 'Error' : (a.severity === 'warning' ? 'Fallback' : 'Info');
+          return `
+            <article class="panel-item-card alert-card is-${this._escapeHtml(a.severity)}" data-alert-id="${this._escapeHtml(a.id)}">
+              <div class="panel-item-top">
+                <div class="panel-item-identity">
+                  <div class="panel-item-name">
+                    <span class="panel-status-pill ${sevClass}">${sevLabel}</span>
+                    <span>${this._escapeHtml(a.title)}</span>
+                    ${a.notified_externally ? '<span class="panel-status-pill active">Aviso externo enviado</span>' : ''}
+                  </div>
+                  <div class="panel-item-email">
+                    ${this._escapeHtml(formatDate(a.created_at))}
+                    ${a.user_email ? ` · Usuario: <strong>${this._escapeHtml(a.user_email)}</strong>` : ''}
+                    ${a.plate_name ? ` · Plato: ${this._escapeHtml(a.plate_name)}` : ''}
+                  </div>
+                </div>
+                ${!a.resolved ? `
+                  <div class="panel-item-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" data-action="resolve-alert" data-id="${this._escapeHtml(a.id)}">
+                      Marcar resuelta
+                    </button>
+                  </div>
+                ` : ''}
+              </div>
+              <div class="alert-error-box">${this._escapeHtml(a.message)}</div>
+            </article>
+          `;
+        }).join('');
+
+    return `
+      <div class="curation-toolbar">
+        <div class="panel-filter-group">${filterButtons}</div>
+        <div class="curation-toolbar-actions">
+          ${this.openAlertsCount > 0 ? `<button type="button" id="btnResolveAllAlerts" class="btn btn-primary btn-sm">Marcar todas resueltas</button>` : ''}
+          <button type="button" id="btnSendTestAlert" class="btn btn-secondary btn-sm">Probar alerta</button>
+        </div>
+      </div>
+      <div class="alert-channel-hint">
+        ${this.externalAlertChannel
+          ? '✅ Canal externo activo (Telegram / Webhook configurado en .env): recibirás avisos inmediatos ante cualquier fallo.'
+          : 'ℹ️ Alertas visibles en este panel. Si querés recibirlas al instante en el celular, configurá <code>ALERT_TELEGRAM_BOT_TOKEN</code> + <code>ALERT_TELEGRAM_CHAT_ID</code> o <code>ALERT_WEBHOOK_URL</code> (ej. ntfy.sh) en <code>.env</code>.'}
+      </div>
+      <div class="panel-items-list">${cardsHtml}</div>
     `;
   }
 
@@ -467,6 +572,69 @@ export class PanelComponent {
         await this.init(this.user);
       });
     });
+
+    // Superadmin: filtrar estado de alertas
+    this.container.querySelectorAll('button[data-alert-filter]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        this.alertStatusFilter = btn.getAttribute('data-alert-filter') || 'open';
+        await this.init(this.user);
+      });
+    });
+
+    // Superadmin: marcar alerta individual como resuelta
+    this.container.querySelectorAll('button[data-action="resolve-alert"]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-id');
+        const res = await fetch(`/api/admin/alerts/${id}/resolve`, {
+          method: 'POST',
+          credentials: 'same-origin',
+        });
+        if (!res.ok) {
+          showToast('No se pudo resolver la alerta', 'error');
+          return;
+        }
+        showToast('Alerta marcada como resuelta', 'success');
+        await this.init(this.user);
+      });
+    });
+
+    // Superadmin: resolver todas las alertas activas
+    const btnResolveAll = this.container.querySelector('#btnResolveAllAlerts');
+    if (btnResolveAll) {
+      btnResolveAll.addEventListener('click', async () => {
+        const res = await fetch('/api/admin/alerts/resolve-all', {
+          method: 'POST',
+          credentials: 'same-origin',
+        });
+        if (!res.ok) {
+          showToast('No se pudieron resolver las alertas', 'error');
+          return;
+        }
+        showToast('Todas las alertas marcadas como resueltas', 'success');
+        await this.init(this.user);
+      });
+    }
+
+    // Superadmin: enviar alerta de prueba
+    const btnTestAlert = this.container.querySelector('#btnSendTestAlert');
+    if (btnTestAlert) {
+      btnTestAlert.addEventListener('click', async () => {
+        const res = await fetch('/api/admin/alerts/test', {
+          method: 'POST',
+          credentials: 'same-origin',
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showToast(data.detail || 'No se pudo enviar la alerta de prueba', 'error');
+          return;
+        }
+        showToast(
+          data.notified_externally ? 'Alerta creada y enviada al canal externo' : 'Alerta de prueba creada en el panel',
+          'success'
+        );
+        await this.init(this.user);
+      });
+    }
 
     // Superadmin: aprobar foto individual
     this.container.querySelectorAll('form[data-form="approve-photo"]').forEach((form) => {

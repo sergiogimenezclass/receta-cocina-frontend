@@ -51,12 +51,43 @@ class App {
       if (tabPanelLabel) {
         tabPanelLabel.textContent = role === 'superadmin' ? 'Admin' : 'Pacientes';
       }
-      tabPanel.title = role === 'superadmin' ? 'Panel de Nutricionistas' : 'Mis Pacientes y Cupos';
+      tabPanel.title = role === 'superadmin' ? 'Panel de Administración y Alertas' : 'Mis Pacientes y Cupos';
+      if (role === 'superadmin') {
+        this.refreshAdminAlertBadge();
+      } else {
+        this._setAdminAlertBadge(0);
+      }
     } else {
       tabPanel.hidden = true;
+      this._setAdminAlertBadge(0);
       if (this.currentTab === 'panel') {
         this.switchTab('assembler');
       }
+    }
+  }
+
+  _setAdminAlertBadge(count = 0) {
+    const badge = document.getElementById('navTabPanelAlertBadge');
+    if (!badge) return;
+    if (count > 0) {
+      badge.textContent = count > 99 ? '99+' : String(count);
+      badge.hidden = false;
+    } else {
+      badge.textContent = '0';
+      badge.hidden = true;
+    }
+  }
+
+  async refreshAdminAlertBadge() {
+    if (typeof fetch === 'undefined') return;
+    try {
+      const res = await fetch('/api/admin/alerts?status=open', { credentials: 'same-origin' });
+      if (res.ok) {
+        const data = await res.json();
+        this._setAdminAlertBadge(Number(data.open_count || 0));
+      }
+    } catch {
+      // Silencioso en caso de pérdida momentánea de red
     }
   }
 
@@ -71,6 +102,11 @@ class App {
     await this.panel.init(this.auth.user);
     this.pwaInstall.render();
     this.bindEvents();
+    if (typeof window !== 'undefined') {
+      window.addEventListener('admin:alerts-updated', (e) => {
+        this._setAdminAlertBadge(Number(e?.detail?.openCount || 0));
+      });
+    }
   }
 
   initServiceWorker() {
