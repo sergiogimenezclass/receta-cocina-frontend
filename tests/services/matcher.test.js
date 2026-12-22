@@ -16,14 +16,14 @@ test('CatalogMatcherService - Coincidencia 100% y 80% con el catálogo', async (
     Grasa: ['comp_fat_1']
   };
 
-  const res100 = await matcher.findBestMatch(fullMatchSelection, 'caliente', 80);
-  assert.equal(res100.matched, true, 'Debe coincidir con umbral 80');
+  const res100 = await matcher.findBestMatch(fullMatchSelection, 'caliente');
+  assert.equal(res100.matched, true, 'Debe coincidir con umbral por defecto (100)');
   assert.equal(res100.score, 100, 'Debe tener 100% de coincidencia');
   assert.equal(res100.plate.id, 'plate_cat_01');
   assert.equal(res100.hasImage, true);
   assert.equal(res100.imageUrl, 'img/platos/plate_cat_01.jpg');
 
-  // Caso 2: 80% (4/5) - Mismos ingredientes pero con grasa diferente (palta comp_fat_2 en vez de oliva comp_fat_1)
+  // Caso 2: 80% (4/5) - Con umbral por defecto (100%) NO debe coincidir; con threshold explícito 80 sí
   const eightyMatchSelection = {
     Proteina: ['comp_prot_3'],
     Carbohidrato: ['comp_carb_3'],
@@ -31,10 +31,14 @@ test('CatalogMatcherService - Coincidencia 100% y 80% con el catálogo', async (
     Grasa: ['comp_fat_2'] // Diferente grasa
   };
 
-  const res80 = await matcher.findBestMatch(eightyMatchSelection, 'caliente', 80);
-  assert.equal(res80.matched, true, 'Debe coincidir con 80%');
-  assert.equal(res80.score, 80, 'El puntaje debe ser exactamente 80%');
-  assert.ok(res80.plate);
+  const res80Default = await matcher.findBestMatch(eightyMatchSelection, 'caliente');
+  assert.equal(res80Default.matched, false, 'Con umbral por defecto (100%) un 80% no debe matchear');
+  assert.equal(res80Default.score, 80, 'El puntaje debe ser exactamente 80%');
+
+  const res80Explicit = await matcher.findBestMatch(eightyMatchSelection, 'caliente', 80);
+  assert.equal(res80Explicit.matched, true, 'Con threshold explícito 80 debe coincidir');
+  assert.equal(res80Explicit.score, 80, 'El puntaje debe ser exactamente 80%');
+  assert.ok(res80Explicit.plate);
 
   // Caso 3: Coincidencia baja (< 80%) - solo proteína y modo coinciden (40%)
   const lowMatchSelection = {

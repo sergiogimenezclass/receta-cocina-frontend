@@ -89,7 +89,7 @@ def get_catalog_plate(
 class MatchRequest(BaseModel):
     selection: Dict[str, List[str]]
     modo: str = "caliente"
-    threshold: int = 80
+    threshold: int = 100
 
 @router.post("/match", response_model=MatchResult)
 def match_catalog_plate(

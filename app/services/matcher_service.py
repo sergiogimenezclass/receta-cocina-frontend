@@ -5,9 +5,9 @@ from app.db.models import CatalogPlate
 
 class CatalogMatcherService:
     """
-    Servicio de matching contra los 308 platos del catálogo.
+    Servicio de matching contra los platos del catálogo.
     Regla de coincidencia: 5 criterios (Proteína, Vegetal, Carbohidrato, Grasa, Modo) = 20% c/u.
-    Coincidencia aprobada: >= 80% (4 de 5 criterios coincidentes).
+    Coincidencia aprobada por defecto: 100% (5 de 5 criterios coincidentes exactos).
     """
 
     def __init__(self):
@@ -37,7 +37,7 @@ class CatalogMatcherService:
         session: Session,
         selection: Dict[str, List[str]],
         mode: str = "caliente",
-        threshold: int = 80
+        threshold: int = 100
     ) -> Dict[str, Any]:
         plates = self._get_plates(session)
         if not plates:

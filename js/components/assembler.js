@@ -889,7 +889,7 @@ export class AssemblerComponent {
       return null;
     }
 
-    const result = await catalogMatcher.findBestMatch(this.selected, this.plateMode, 80);
+    const result = await catalogMatcher.findBestMatch(this.selected, this.plateMode, 100);
     this.matchedPlate = result.plate;
     this.matchScore = result.score;
 

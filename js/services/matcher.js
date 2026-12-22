@@ -1,7 +1,7 @@
 /**
- * CatalogMatcherService: Compara la selección actual de ingredientes contra el catálogo maestro de 80 platos.
+ * CatalogMatcherService: Compara la selección actual de ingredientes contra el catálogo maestro de platos.
  * Regla de coincidencia: 5 criterios (Proteína, Vegetal, Carbohidrato, Grasa, Modo) = 20% cada uno.
- * Coincidencia requerida: >= 80% (4 de 5 criterios coincidentes).
+ * Coincidencia requerida por defecto: 100% (5 de 5 criterios exactos).
  */
 export class CatalogMatcherService {
   constructor() {
@@ -44,10 +44,10 @@ export class CatalogMatcherService {
    * Encuentra el plato del catálogo que mejor combina con la selección del usuario.
    * @param {Object} selection - Objeto con Proteina, Vegetal, Carbohidrato, Grasa (arrays de IDs)
    * @param {string} mode - 'caliente' | 'frio'
-   * @param {number} threshold - Umbral de coincidencia porcentual (default: 80)
+   * @param {number} threshold - Umbral de coincidencia porcentual (default: 100)
    * @returns {Object} Resultado del matching
    */
-  async findBestMatch(selection, mode = 'caliente', threshold = 80) {
+  async findBestMatch(selection, mode = 'caliente', threshold = 100) {
     const catalog = await this.loadCatalog();
     if (!catalog || !Array.isArray(catalog.platos)) {
       return { matched: false, score: 0, plate: null, hasImage: false, imageUrl: null, matchedCriteria: [] };
