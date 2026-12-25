@@ -1,16 +1,109 @@
+import hashlib
 import json
+import logging
 import re
-from typing import Dict, Any, List, Optional
+import time
+from typing import Dict, Any, List, Optional, Tuple
 import httpx
 from app.core.config import settings
+
+logger = logging.getLogger(__name__)
+
+_CACHE_TTL_SECONDS = 600  # 10 minutos
+_CACHE_MAX_ENTRIES = 200
+
+_CATEGORY_ORDER = (
+    ("Proteina", "P"),
+    ("Vegetal", "V"),
+    ("Carbohidrato", "C"),
+    ("Grasa", "G"),
+)
+
+_ASSEMBLE_SYSTEM_RULES = """Sos el motor de "Antirrecetario" (cocina rápida argentina).
+Reglas:
+1. Erratas/jerga: interpretá tipeo móvil ("panta"->Palta, "pechu"->Pechuga, "verduras varias"->Wok Mixto, "fideos"->Pasta).
+2. Exclusiones: descartá ingredientes negados ("sin X", "no voy a usar X").
+3. Arrays: devolvé TODOS los IDs coincidentes de la biblioteca en proteina_ids, vegetal_ids, carbo_ids, grasa_ids. Si un ingrediente no es exacto, elegí el más cercano e integralo en los pasos. Si falta una categoría, dejá [] (no inventes).
+4. sugerencia_opcional: consejo breve SOLO si falta alguna categoría; si no, null.
+5. pasos: exactamente 3 pasos breves en voseo argentino (cortá, salteá, serví). Cero tecnicismos (no "filetear" verduras/palta, no "en cuñas", no "en pluma").
+6. modo: "caliente" o "frio". titulo: simple y directo.
+JSON estricto:
+{"proteina_ids":[],"vegetal_ids":[],"carbo_ids":[],"grasa_ids":[],"modo":"caliente","titulo":"","pasos":["","",""],"sugerencia_opcional":null}"""
+
+_REFINE_SYSTEM_RULES = """Sos el asistente de cocina rápida de "Antirrecetario".
+Generá exactamente 3 pasos breves y directos (1-2 oraciones c/u) en voseo argentino (cortá, salteá, dorá, serví), sin tecnicismos (no "filetear" verduras/palta, no "en cuñas", no "en pluma").
+JSON estricto:
+{"titulo":"Nombre simple del plato","pasos":["Paso 1","Paso 2","Paso 3"]}"""
+
 
 class DeepSeekBackendService:
     """
     Servicio de backend para interactuar con DeepSeek API (OpenAI compatible) vía HTTPX asíncrono.
-    Utiliza el modelo deepseek-chat con salida JSON estructurada nativa.
+    Optimizado para bajo consumo de tokens:
+      - Biblioteca compacta y ordenada determinísticamente en el mensaje system (maximiza Context Caching).
+      - Límites explícitos de max_tokens de salida.
+      - Caché en memoria TTL para evitar recomputar consultas repetidas.
+      - Registro de uso real de tokens (prompt_tokens, cache_hit, completion_tokens).
     """
 
     BASE_URL = "https://api.deepseek.com/chat/completions"
+
+    def __init__(self):
+        self._cache: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+        self.last_usage: Dict[str, Any] = {}
+
+    def clear_cache(self) -> None:
+        self._cache.clear()
+
+    def _cache_get(self, key: str) -> Optional[Dict[str, Any]]:
+        entry = self._cache.get(key)
+        if not entry:
+            return None
+        expires_at, value = entry
+        if time.monotonic() > expires_at:
+            self._cache.pop(key, None)
+            return None
+        return json.loads(json.dumps(value))
+
+    def _cache_set(self, key: str, value: Dict[str, Any]) -> None:
+        now = time.monotonic()
+        if len(self._cache) >= _CACHE_MAX_ENTRIES:
+            expired = [k for k, (exp, _) in self._cache.items() if exp <= now]
+            for k in expired:
+                self._cache.pop(k, None)
+            if len(self._cache) >= _CACHE_MAX_ENTRIES:
+                oldest_key = next(iter(self._cache))
+                self._cache.pop(oldest_key, None)
+        self._cache[key] = (now + _CACHE_TTL_SECONDS, json.loads(json.dumps(value)))
+
+    def _format_components_compact(self, components_summary: List[Dict[str, Any]]) -> str:
+        grouped: Dict[str, List[Tuple[str, str]]] = {cat: [] for cat, _ in _CATEGORY_ORDER}
+        extras: List[Tuple[str, str]] = []
+
+        for c in components_summary or []:
+            cid = str(c.get("id", "")).strip()
+            name = str(c.get("nombre", "")).strip()
+            cat = str(c.get("categoria", "")).strip()
+            if not cid or not name:
+                continue
+            if cat in grouped:
+                grouped[cat].append((cid, name))
+            else:
+                extras.append((cid, name))
+
+        lines = []
+        for cat, short in _CATEGORY_ORDER:
+            items = sorted(grouped[cat], key=lambda item: item[0])
+            if items:
+                joined = "|".join(f"{cid}={name}" for cid, name in items)
+                lines.append(f"{short}:{joined}")
+
+        if extras:
+            items = sorted(extras, key=lambda item: item[0])
+            joined = "|".join(f"{cid}={name}" for cid, name in items)
+            lines.append(f"O:{joined}")
+
+        return "\n".join(lines)
 
     def _parse_json_response(self, text: str) -> Dict[str, Any]:
         if not text:
@@ -27,7 +120,12 @@ class DeepSeekBackendService:
                 return json.loads(match.group(0))
             raise ValueError(f"No se pudo parsear el JSON de DeepSeek: {text[:200]}")
 
-    async def _call_deepseek_api(self, prompt_text: str, system_instruction: str = "") -> Dict[str, Any]:
+    async def _call_deepseek_api(
+        self,
+        prompt_text: str,
+        system_instruction: str = "",
+        max_tokens: int = 320,
+    ) -> Dict[str, Any]:
         api_key = settings.DEEPSEEK_API_KEY
         if not api_key or len(api_key.strip()) < 5:
             raise ValueError("DEEPSEEK_API_KEY_MISSING")
@@ -42,12 +140,13 @@ class DeepSeekBackendService:
             "model": settings.DEEPSEEK_MODEL,
             "messages": messages,
             "response_format": {"type": "json_object"},
-            "temperature": 0.2
+            "temperature": 0.2,
+            "max_tokens": max_tokens,
         }
 
         headers = {
             "Content-Type": "application/json",
-            "Authorization": f"Bearer {trimmed_key}"
+            "Authorization": f"Bearer {trimmed_key}",
         }
 
         async with httpx.AsyncClient(timeout=30.0) as client:
@@ -55,6 +154,17 @@ class DeepSeekBackendService:
 
             if resp.status_code == 200:
                 data = resp.json()
+                usage = data.get("usage") or {}
+                self.last_usage = usage
+                if usage:
+                    logger.info(
+                        "DeepSeek usage: prompt=%s (cache_hit=%s, cache_miss=%s) completion=%s total=%s",
+                        usage.get("prompt_tokens"),
+                        usage.get("prompt_cache_hit_tokens", 0),
+                        usage.get("prompt_cache_miss_tokens", 0),
+                        usage.get("completion_tokens"),
+                        usage.get("total_tokens"),
+                    )
                 choices = data.get("choices", [])
                 if not choices:
                     raise RuntimeError("DeepSeek no devolvió choices")
@@ -68,86 +178,66 @@ class DeepSeekBackendService:
         self,
         query_text: str,
         components_summary: List[Dict[str, Any]],
-        current_context: Optional[Dict[str, Any]] = None
+        current_context: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
-        context_snippet = ""
+        compact_catalog = self._format_components_compact(components_summary)
+        # Biblioteca estática al final del system prompt para maximizar DeepSeek Context Caching
+        system_instruction = f"{_ASSEMBLE_SYSTEM_RULES}\n\nBIBLIOTECA (id=nombre):\n{compact_catalog}"
+
+        clean_query = re.sub(r"\s+", " ", (query_text or "").strip())
+        context_parts = []
         if current_context:
-            context_snippet = f"""
-Plato actualmente armado en la pantalla:
-- Proteína: {current_context.get('proteina', 'Sin selección')}
-- Vegetal: {current_context.get('vegetal', 'Sin selección')}
-- Carbohidrato: {current_context.get('carbohidrato', 'Sin selección')}
-- Grasa: {current_context.get('grasa', 'Sin selección')}
-- Modo actual: {current_context.get('modo', 'caliente')}
-NOTA DE AJUSTE INCREMENTAL: Si el usuario pide modificar algo, conserva los demás bloques y aplica el cambio."""
+            for label, key in (
+                ("P", "proteina"),
+                ("V", "vegetal"),
+                ("C", "carbohidrato"),
+                ("G", "grasa"),
+            ):
+                val = (current_context.get(key) or "").strip()
+                if val and val.lower() != "sin selección":
+                    context_parts.append(f"{label}:{val}")
+            if context_parts:
+                mode_ctx = current_context.get("modo", "caliente")
+                context_parts.append(f"Modo:{mode_ctx}")
 
-        system_instruction = """Sos el motor inteligente de "Antirrecetario", una aplicación de cocina minimalista, ultra práctica y rápida para el día a día.
-Tu objetivo es ayudar a alguien que tiene hambre, poco tiempo y cero ganas de complicarse la vida.
+        if context_parts:
+            prompt_text = f"Actual({'; '.join(context_parts)}). Si pide cambio, conservá el resto.\nPedido: {clean_query}"
+        else:
+            prompt_text = f"Pedido: {clean_query}"
 
-REGLAS ESTRICTAS DE INTERPRETACIÓN:
-1. RESOLUCIÓN DE ERRATAS Y JERGA:
-   - Tolerá erratas de tipeo en teclados táctiles (ej: "panca", "panta", "palte" = Palta / Aguacate; "pechu", "supre" = Pechuga / Suprema de Pollo; "ceboolla" = Cebolla; "champi" = Hongos / Champiñones).
-   - Interpretá frases cotidianas de verdulería o alacena (ej: "bandejitas de la verdulera", "verduras varias" = Wok de Vegetales Mixtos; "fideos" = Fideos / Pasta).
-2. DESCARTE DE NEGACIONES Y EXCLUSIONES:
-   - Si el usuario dice que tiene algo pero aclara que NO lo va a usar (ej: "tengo leche pero no la voy a usar", "sin cebolla"), descartalo por completo.
-3. RESPETO DE INGREDIENTES REALES Y MULTI-SELECCIÓN (ARRAYS):
-   - Asigná un array con los IDs correspondientes de la biblioteca para cada una de las 4 categorías: "proteina_ids", "vegetal_ids", "carbo_ids", "grasa_ids".
-   - SI EL USUARIO MENCIONA MÚLTIPLES INGREDIENTES DE UNA MISMA CATEGORÍA: INCLUÍ TODOS LOS IDS COINCIDENTES EN EL ARRAY.
-   - SI UN INGREDIENTE MENCIONADO NO TIENE NOMBRE IDÉNTICO: vincúlalo al más compatible e intégralo en los 3 pasos.
-   - SI EL USUARIO REALMENTE NO TIENE NI MENCIONA INGREDIENTES PARA UNA CATEGORÍA: Dejá ese array vacío [] (ej: "grasa_ids": []). NO inventes ingredientes fantasma.
-4. SUGERENCIA NUTRICIONAL OPCIONAL:
-   - ÚNICAMENTE si el usuario NO MENCIONÓ NINGÚN INGREDIENTE para una categoría, incluí un consejo breve en "sugerencia_opcional". Si aportó ingredientes para esa categoría, devolvé null.
-5. FORMATO DE PASOS:
-   - Exactamente 3 pasos muy cortos y al grano con voseo argentino (cortá, mandá, salteá, serví).
-6. MODO Y TÍTULO:
-   - "modo": "caliente" o "frio".
-   - "titulo": Nombre simple y directo.
-7. LÉXICO Y TONO COTIDIANO ARGENTINO:
-   - Cero tecnicismos: PROHIBIDO "filetear" verduras/palta (usá "cortá en rodajas / láminas" o "pisala"); PROHIBIDO "en cuñas" (decí "en gajos"); PROHIBIDO "en plumas" (decí "en tiritas").
+        cache_raw = f"assemble|{clean_query.lower()}|{context_parts}|{hashlib.md5(compact_catalog.encode('utf-8')).hexdigest()}"
+        cached = self._cache_get(cache_raw)
+        if cached is not None:
+            logger.info("DeepSeek assemble cache HIT (0 tokens)")
+            return cached
 
-FORMATO DE RESPUESTA EXCLUSIVO EN JSON:
-{
-  "proteina_ids": ["string"],
-  "vegetal_ids": ["string"],
-  "carbo_ids": ["string"],
-  "grasa_ids": ["string"],
-  "modo": "caliente" | "frio",
-  "titulo": "string",
-  "pasos": ["paso 1", "paso 2", "paso 3"],
-  "sugerencia_opcional": "string" | null
-}"""
-
-        prompt_text = f"""Ingredientes disponibles en la biblioteca:
-{json.dumps(components_summary, ensure_ascii=False)}
-{context_snippet}
-
-Lo que el usuario tiene en casa / pide:
-"{query_text}"
-"""
-        return await self._call_deepseek_api(prompt_text, system_instruction)
+        result = await self._call_deepseek_api(prompt_text, system_instruction, max_tokens=320)
+        self._cache_set(cache_raw, result)
+        return result
 
     async def refine_steps(
         self,
         components_summary: List[Dict[str, Any]],
-        mode: str = "caliente"
+        mode: str = "caliente",
     ) -> Dict[str, Any]:
-        names = ", ".join([f"{c.get('categoria', '')}: {c.get('nombre', '')}" for c in components_summary])
+        names = ", ".join(
+            sorted(
+                f"{c.get('categoria', '')}:{c.get('nombre', '')}"
+                for c in (components_summary or [])
+                if c.get("nombre")
+            )
+        )
+        norm_mode = (mode or "caliente").strip().lower()
+        cache_raw = f"refine|{norm_mode}|{names.lower()}"
+        cached = self._cache_get(cache_raw)
+        if cached is not None:
+            logger.info("DeepSeek refine cache HIT (0 tokens)")
+            return cached
 
-        system_instruction = f"""Sos el asistente minimalista de cocina rápida de "Antirrecetario".
-Tu misión es generar 3 pasos de cocina ultra simples, directos y telegráficos (máximo 1 o 2 oraciones por paso) para resolver la comida en minutos.
-Usá lenguaje cotidiano argentino con voseo (cortá, salteá, dorá, serví). Cero tecnicismos gastronómicos: no uses "filetear" para vegetales/palta (usá rodajas o láminas), ni "en cuñas" (usá gajos) ni "en pluma" (usá tiritas).
-Modo de preparación: {mode.upper()}.
+        prompt_text = f"Modo: {norm_mode.upper()}. Ingredientes: {names}."
+        result = await self._call_deepseek_api(prompt_text, _REFINE_SYSTEM_RULES, max_tokens=220)
+        self._cache_set(cache_raw, result)
+        return result
 
-FORMATO DE RESPUESTA EXCLUSIVO EN JSON:
-{{
-  "titulo": "Nombre simple y descriptivo del plato",
-  "pasos": [
-    "Paso 1: Cocinar o preparar la proteína (indicar minutos mínimos de sartén/plancha/olla)",
-    "Paso 2: Sumar o saltear vegetales y carbohidratos",
-    "Paso 3: Condimentar con la grasa elegida y servir"
-  ]
-}}"""
-        prompt_text = f"Ingredientes elegidos: {names}. Generá las instrucciones ejecutivas en 3 pasos."
-        return await self._call_deepseek_api(prompt_text, system_instruction)
 
 deepseek_backend_service = DeepSeekBackendService()

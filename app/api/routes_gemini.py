@@ -95,7 +95,7 @@ async def assemble_plate(
         "Grasa": fats
     }
 
-    match_res = matcher_service.find_best_match(session, selection_dict, modo, threshold=80)
+    match_res = matcher_service.find_best_match(session, selection_dict, modo, threshold=100)
 
     match_schema = None
     if match_res and match_res.get("plate"):
