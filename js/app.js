@@ -4,7 +4,7 @@ import { AssemblerComponent } from './components/assembler.js?v=65';
 import { LibraryComponent } from './components/library.js';
 import { PlannerComponent } from './components/planner.js';
 import { SettingsComponent } from './components/settings.js';
-import { PwaInstallComponent } from './components/pwa-install.js';
+import { PwaInstallComponent } from './components/pwa-install.js?v=2';
 import { AuthComponent } from './components/auth.js';
 import { PanelComponent } from './components/panel.js';
 

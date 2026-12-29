@@ -12,8 +12,15 @@ let supportsDisplayTransition;
 
 function isIosDevice() {
   if (typeof window === 'undefined') return false;
-  const ua = window.navigator.userAgent.toLowerCase();
-  return /iphone|ipad|ipod/.test(ua) && !window.MSStream;
+  const ua = (window.navigator.userAgent || '').toLowerCase();
+  const isTouchMac = window.navigator.platform === 'MacIntel' && (window.navigator.maxTouchPoints || 0) > 1;
+  return (/iphone|ipad|ipod/.test(ua) || isTouchMac) && !window.MSStream;
+}
+
+function isIosInAppOrNonSafari() {
+  if (!isIosDevice()) return false;
+  const ua = (window.navigator.userAgent || '').toLowerCase();
+  return /crios|fxios|edgios|opios|whatsapp|fban|fbav|instagram/.test(ua);
 }
 
 function isIosStandaloneWebClip() {
@@ -85,9 +92,13 @@ function openInstallGuideModal() {
 
   if (isIosDevice()) {
     title.textContent = 'Instalar Antirrecetario en iPhone / iPad';
+    const openSafariHint = isIosInAppOrNonSafari()
+      ? '<li>Si abriste este link desde WhatsApp u otro navegador, tocá primero el ícono de <strong>Safari</strong> para abrirlo ahí.</li>'
+      : '';
     body.innerHTML = `
-      <p>En Safari podés instalar la app en 2 pasos (al abrir el ícono entra directo al constructor de platos):</p>
+      <p>En iPhone podés instalar la app desde Safari (al abrir el ícono entra directo al constructor de platos):</p>
       <ol>
+        ${openSafariHint}
         <li>Tocá el botón <strong>Compartir</strong> (cuadrado con flecha hacia arriba) en la barra inferior de Safari.</li>
         <li>Elegí <strong>"Agregar a pantalla de inicio"</strong> y tocá <strong>Agregar</strong>.</li>
       </ol>

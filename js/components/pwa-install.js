@@ -15,14 +15,20 @@ export class PwaInstallComponent {
   checkEnvironment() {
     if (typeof window === 'undefined') return;
 
-    // Detectar si ya corre en modo standalone
-    const isStandalone = window.matchMedia('(display-mode: standalone)').matches ||
-                         window.navigator.standalone === true;
-    this.isInstalled = isStandalone;
+    // Detectar iOS / iPadOS (incluye Safari en modo escritorio / iPadOS MacIntel con pantalla táctil)
+    const userAgent = (window.navigator.userAgent || '').toLowerCase();
+    const isTouchMac = window.navigator.platform === 'MacIntel' && (window.navigator.maxTouchPoints || 0) > 1;
+    this.isIos = (/iphone|ipad|ipod/.test(userAgent) || isTouchMac) && !window.MSStream;
+    this.isIosSafari = this.isIos && !/crios|fxios|edgios|opios|whatsapp|fban|fbav|instagram/.test(userAgent);
 
-    // Detectar iOS / iPadOS
-    const userAgent = window.navigator.userAgent.toLowerCase();
-    this.isIos = /iphone|ipad|ipod/.test(userAgent) && !window.MSStream;
+    // En iOS solo window.navigator.standalone es confiable (matchMedia da falsos positivos en WebViews)
+    if (this.isIos) {
+      this.isInstalled = window.navigator.standalone === true;
+    } else {
+      const isStandalone = window.matchMedia?.('(display-mode: standalone)').matches ||
+                           window.navigator.standalone === true;
+      this.isInstalled = Boolean(isStandalone);
+    }
   }
 
   initListeners() {
@@ -134,6 +140,9 @@ export class PwaInstallComponent {
       modal = document.createElement('div');
       modal.id = 'modalIosInstall';
       modal.className = 'modal-backdrop pwa-ios-modal';
+      const extraStep = this.isIosSafari
+        ? ''
+        : '<li>Primero abrí este link en <strong>Safari</strong> (tocá el ícono de Safari / brújula abajo).</li>';
       modal.innerHTML = `
         <div class="modal-dialog pwa-ios-dialog">
           <div class="modal-header">
@@ -141,8 +150,9 @@ export class PwaInstallComponent {
             <button class="btn-close-modal" id="btnCloseIosModal">&times;</button>
           </div>
           <div class="pwa-ios-steps">
-            <p>Seguí estos 2 pasos en Safari para tenerla como una app nativa:</p>
+            <p>En iPhone la instalación se hace desde Safari para tenerla como app nativa:</p>
             <ol>
+              ${extraStep}
               <li>Tocá el botón <strong>Compartir</strong> <span style="font-size: 1.2rem;">⎋</span> en la barra inferior de Safari.</li>
               <li>Desplazate hacia abajo y seleccioná <strong>"Agregar a pantalla de inicio"</strong> <span style="font-size: 1.2rem;">➕</span>.</li>
             </ol>
