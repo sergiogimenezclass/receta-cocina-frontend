@@ -3,7 +3,7 @@ import re
 import uuid
 from datetime import datetime, timezone
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlmodel import Session, select
 from app.api.deps import require_superadmin
 from app.db.models import AuthorizedAccount, CatalogPlate, ImageGenerationLog, SystemAlert, User
@@ -16,10 +16,12 @@ from app.schemas.panel import (
     NutritionistRead,
     NutritionistUpdate,
     SystemAlertRead,
+    ViewAsRequest,
 )
 from app.services.access_service import access_service, current_month_key, normalize_email
 from app.services.alert_service import alert_service
 from app.services.matcher_service import matcher_service
+from app.services.view_as_service import DEMO_EMAILS, VIEW_AS_COOKIE_NAME, view_as_service
 
 router = APIRouter(prefix="/admin", tags=["Panel Superadmin"])
 
@@ -58,7 +60,7 @@ def list_nutritionists(
         .where(AuthorizedAccount.role == "nutritionist")
         .order_by(AuthorizedAccount.created_at.desc())
     ).all()
-    return [_serialize_nutritionist(session, acc, mk) for acc in accounts]
+    return [_serialize_nutritionist(session, acc, mk) for acc in accounts if acc.email not in DEMO_EMAILS]
 
 @router.post("/nutritionists", response_model=NutritionistRead)
 def create_nutritionist(
@@ -458,4 +460,44 @@ async def send_test_alert(
         details={"source": "admin_panel_test"},
     )
     return _serialize_alert(alert)
+
+
+# ============================================================
+# Modo "Ver como..." (Vista previa interactiva solo para Superadmin)
+# ============================================================
+
+def _is_https_request(request: Request) -> bool:
+    forwarded_proto = request.headers.get("x-forwarded-proto", "").lower()
+    return request.url.scheme == "https" or forwarded_proto == "https"
+
+@router.post("/view-as")
+def set_view_as_role(
+    payload: ViewAsRequest,
+    request: Request,
+    response: Response,
+    _admin: User = Depends(require_superadmin),
+    session: Session = Depends(get_session)
+):
+    is_https = _is_https_request(request)
+    if payload.role == "superadmin":
+        response.delete_cookie(
+            key=VIEW_AS_COOKIE_NAME,
+            path="/",
+            httponly=True,
+            secure=is_https,
+            samesite="lax",
+        )
+        return {"ok": True, "view_as": None}
+
+    view_as_service.ensure_demo_accounts(session)
+    response.set_cookie(
+        key=VIEW_AS_COOKIE_NAME,
+        value=payload.role,
+        httponly=True,
+        secure=is_https,
+        samesite="lax",
+        max_age=60 * 60 * 12,  # 12 horas
+        path="/",
+    )
+    return {"ok": True, "view_as": payload.role}
 

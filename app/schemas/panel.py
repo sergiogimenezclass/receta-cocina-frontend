@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import List, Literal, Optional
 from pydantic import BaseModel, Field
 
 class NutritionistCreate(BaseModel):
@@ -103,3 +103,6 @@ class SystemAlertRead(BaseModel):
     resolved_at: Optional[str] = None
     notified_externally: bool
     created_at: str
+
+class ViewAsRequest(BaseModel):
+    role: Literal["superadmin", "nutritionist", "patient"]

@@ -20,6 +20,8 @@ class UserRead(BaseModel):
     nombre: str
     avatar_url: Optional[str] = None
     role: str = "pending"
+    real_role: str = "pending"
+    is_impersonating: bool = False
     authorized: bool = False
     reason: Optional[str] = None
     image_quota: Optional[ImageQuotaRead] = None

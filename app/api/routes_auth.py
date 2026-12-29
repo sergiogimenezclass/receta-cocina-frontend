@@ -12,6 +12,7 @@ from app.schemas.auth import (
 )
 from app.services.access_service import access_service
 from app.services.auth_service import auth_service
+from app.services.view_as_service import VIEW_AS_COOKIE_NAME, view_as_service
 
 router = APIRouter(prefix="/auth", tags=["Autenticación Google OAuth"])
 
@@ -19,14 +20,18 @@ def _is_https_request(request: Request) -> bool:
     forwarded_proto = request.headers.get("x-forwarded-proto", "").lower()
     return request.url.scheme == "https" or forwarded_proto == "https"
 
-def _build_user_read(session: Session, user) -> UserRead:
-    access = access_service.resolve_user_access(session, user)
+def _build_user_read(session: Session, effective_user, real_user=None, is_impersonating: bool = False) -> UserRead:
+    access = access_service.resolve_user_access(session, effective_user)
+    real_access = access_service.resolve_user_access(session, real_user) if real_user else access
+    avatar_url = effective_user.avatar_url or (real_user.avatar_url if real_user else "")
     return UserRead(
-        id=user.id,
-        email=user.email,
-        nombre=user.nombre,
-        avatar_url=user.avatar_url,
+        id=effective_user.id,
+        email=effective_user.email,
+        nombre=effective_user.nombre,
+        avatar_url=avatar_url,
         role=access["role"],
+        real_role=real_access["role"],
+        is_impersonating=is_impersonating,
         authorized=access["authorized"],
         reason=access["reason"],
         image_quota=ImageQuotaRead(**access["image_quota"])
@@ -83,22 +88,36 @@ def get_current_session(
     session: Session = Depends(get_session)
 ):
     token = request.cookies.get(settings.SESSION_COOKIE_NAME)
-    user = auth_service.get_user_from_session_token(session, token)
-    if not user:
+    real_user = auth_service.get_user_from_session_token(session, token)
+    if not real_user:
         return AuthSessionResponse(authenticated=False, user=None)
 
+    effective_user, view_as_role = view_as_service.resolve_effective_user(request, session, real_user)
     return AuthSessionResponse(
         authenticated=True,
-        user=_build_user_read(session, user)
+        user=_build_user_read(
+            session,
+            effective_user=effective_user,
+            real_user=real_user,
+            is_impersonating=bool(view_as_role),
+        )
     )
 
 @router.post("/logout")
 def logout(request: Request, response: Response):
+    is_https = _is_https_request(request)
     response.delete_cookie(
         key=settings.SESSION_COOKIE_NAME,
         path="/",
         httponly=True,
-        secure=_is_https_request(request),
+        secure=is_https,
+        samesite="lax"
+    )
+    response.delete_cookie(
+        key=VIEW_AS_COOKIE_NAME,
+        path="/",
+        httponly=True,
+        secure=is_https,
         samesite="lax"
     )
     return {"ok": True}
