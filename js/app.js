@@ -1,3 +1,4 @@
+import { showToast } from './utils/toast.js';
 import { storage } from './services/storage.js';
 import { AssemblerComponent } from './components/assembler.js?v=65';
 import { LibraryComponent } from './components/library.js';
@@ -29,6 +30,9 @@ class App {
           this.panel.adminSubTab = subTab;
         }
         await this.switchTab('panel');
+      },
+      onSwitchViewAs: async (role) => {
+        await this.switchViewAs(role);
       },
       getInstallState: () => ({
         canInstall: this.pwaInstall.canInstall(),
@@ -73,6 +77,87 @@ class App {
       if (this.currentTab === 'panel') {
         this.switchTab('assembler');
       }
+    }
+
+    this.renderViewAsBanner();
+  }
+
+  renderViewAsBanner() {
+    const banner = document.getElementById('viewAsBanner');
+    if (!banner) return;
+
+    const user = this.auth.user;
+    if (!user || !user.is_impersonating || user.real_role !== 'superadmin') {
+      banner.hidden = true;
+      banner.innerHTML = '';
+      return;
+    }
+
+    const role = user.role;
+    const roleLabel = role === 'nutritionist' ? 'Nutricionista' : 'Paciente';
+
+    banner.innerHTML = `
+      <div class="view-as-banner-inner">
+        <span class="view-as-label">
+          <strong>Vista previa:</strong> ${roleLabel}
+        </span>
+        <div class="view-as-actions">
+          <button type="button" class="view-as-btn ${role === 'nutritionist' ? 'active' : ''}" data-view-as="nutritionist">Nutri</button>
+          <button type="button" class="view-as-btn ${role === 'patient' ? 'active' : ''}" data-view-as="patient">Paciente</button>
+          <button type="button" class="view-as-btn is-exit" data-view-as="superadmin">Salir</button>
+        </div>
+      </div>
+    `;
+    banner.hidden = false;
+
+    banner.querySelectorAll('button[data-view-as]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const targetRole = btn.getAttribute('data-view-as');
+        if (!targetRole || targetRole === role) return;
+        await this.switchViewAs(targetRole);
+      });
+    });
+  }
+
+  async switchViewAs(targetRole) {
+    if (typeof fetch === 'undefined') return;
+    try {
+      const res = await fetch('/api/admin/view-as', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ role: targetRole }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.detail || 'No se pudo cambiar la vista de rol', 'error');
+        return;
+      }
+
+      await this.auth.init();
+      this.updateRoleNavigation();
+
+      if (targetRole === 'patient') {
+        await this.switchTab('assembler');
+      } else if (targetRole === 'nutritionist') {
+        await this.switchTab('panel');
+      } else {
+        if (this.currentTab === 'panel') {
+          await this.panel.init(this.auth.user);
+        } else {
+          await this.assembler.init();
+        }
+      }
+
+      const label = targetRole === 'superadmin'
+        ? 'Volviste a tu vista de Administrador'
+        : (targetRole === 'nutritionist'
+          ? 'Vista previa activa: Nutricionista (prueba)'
+          : 'Vista previa activa: Paciente (prueba)');
+      showToast(label, 'info');
+    } catch (err) {
+      console.warn('⚠️ [ViewAs]: Error cambiando vista de rol:', err);
+      showToast('Error de conexión al cambiar vista de rol', 'error');
     }
   }
 

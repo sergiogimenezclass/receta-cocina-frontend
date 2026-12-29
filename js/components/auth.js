@@ -11,6 +11,7 @@ export class AuthComponent {
     this.onAuthenticated = typeof options.onAuthenticated === 'function' ? options.onAuthenticated : null;
     this.onLoggedOut = typeof options.onLoggedOut === 'function' ? options.onLoggedOut : null;
     this.onOpenPanel = typeof options.onOpenPanel === 'function' ? options.onOpenPanel : null;
+    this.onSwitchViewAs = typeof options.onSwitchViewAs === 'function' ? options.onSwitchViewAs : null;
     this.getInstallState = typeof options.getInstallState === 'function' ? options.getInstallState : null;
 
     this.googleClientId = '';
@@ -420,9 +421,26 @@ export class AuthComponent {
       : `<span class="auth-account-avatar-fallback">${initials}</span>`;
 
     const role = this.user.role || 'patient';
-    const roleLabel = role === 'superadmin' ? 'Administrador' : (role === 'nutritionist' ? 'Nutricionista' : 'Paciente');
+    const realRole = this.user.real_role || role;
+    const isImpersonating = Boolean(this.user.is_impersonating);
+    const roleLabel = role === 'superadmin'
+      ? 'Administrador'
+      : (role === 'nutritionist'
+        ? (isImpersonating ? 'Nutricionista (prueba)' : 'Nutricionista')
+        : (isImpersonating ? 'Paciente (prueba)' : 'Paciente'));
     const installState = this.getInstallState ? this.getInstallState() : { canInstall: false };
     const showAdminMenu = (role === 'superadmin' || role === 'nutritionist') && this.onOpenPanel;
+
+    const viewAsHtml = (realRole === 'superadmin' && this.onSwitchViewAs) ? `
+      <div class="auth-view-as-box">
+        <div class="auth-view-as-title">Ver app como</div>
+        <div class="auth-view-as-pills" role="group" aria-label="Cambiar vista de rol">
+          <button type="button" class="auth-view-as-pill ${role === 'superadmin' ? 'active' : ''}" data-switch-role="superadmin">Admin</button>
+          <button type="button" class="auth-view-as-pill ${role === 'nutritionist' ? 'active' : ''}" data-switch-role="nutritionist">Nutricionista</button>
+          <button type="button" class="auth-view-as-pill ${role === 'patient' ? 'active' : ''}" data-switch-role="patient">Paciente</button>
+        </div>
+      </div>
+    ` : '';
 
     const menuItems = [];
     if (showAdminMenu) {
@@ -490,6 +508,7 @@ export class AuthComponent {
             <span class="panel-status-pill synced" style="margin-top:0.25rem;display:inline-block;">${roleLabel}</span>
           </div>
         </div>
+        ${viewAsHtml}
         ${menuItems.length > 0 ? `<div class="auth-account-menu">${menuItems.join('')}</div>` : ''}
         <div class="auth-account-actions">
           <button type="button" id="btnAuthLogout" class="btn btn-secondary btn-sm">Cerrar sesión</button>
@@ -499,6 +518,20 @@ export class AuthComponent {
 
     modal.querySelector('#btnCloseAccountModal').addEventListener('click', () => modal.close());
     modal.querySelector('#btnAuthLogout').addEventListener('click', () => this.logout());
+
+    if (this.onSwitchViewAs) {
+      modal.querySelectorAll('button[data-switch-role]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const targetRole = btn.getAttribute('data-switch-role');
+          if (!targetRole || targetRole === role) {
+            modal.close();
+            return;
+          }
+          modal.close();
+          await this.onSwitchViewAs(targetRole);
+        });
+      });
+    }
 
     const btnPanel = modal.querySelector('#btnAccountOpenPanel');
     if (btnPanel && this.onOpenPanel) {
