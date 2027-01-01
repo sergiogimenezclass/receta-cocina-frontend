@@ -2788,10 +2788,17 @@ button.filter-cat-btn.active,
 }
 
 .google-signin-slot {
+  width: 100%;
   display: flex;
   justify-content: center;
   align-items: center;
-  min-height: 46px;
+  min-height: 48px;
+  overflow: visible;
+}
+
+.google-signin-slot > div,
+.google-signin-slot iframe {
+  max-width: 100% !important;
 }
 
 .auth-loading-text,

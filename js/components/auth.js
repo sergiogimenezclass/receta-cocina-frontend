@@ -346,6 +346,8 @@ export class AuthComponent {
     }
 
     slot.innerHTML = '';
+    const measuredWidth = slot.getBoundingClientRect?.().width || slot.clientWidth || 280;
+    const btnWidth = Math.max(220, Math.min(300, Math.floor(measuredWidth)));
     gsi.renderButton(slot, {
       theme: 'outline',
       size: 'large',
@@ -353,7 +355,8 @@ export class AuthComponent {
       shape: 'pill',
       text: 'continue_with',
       logo_alignment: 'left',
-      locale: 'es'
+      locale: 'es',
+      width: btnWidth
     });
   }
 
