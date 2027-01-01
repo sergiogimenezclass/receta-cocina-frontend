@@ -346,18 +346,26 @@ export class AuthComponent {
     }
 
     slot.innerHTML = '';
-    const measuredWidth = slot.getBoundingClientRect?.().width || slot.clientWidth || 280;
-    const btnWidth = Math.max(220, Math.min(300, Math.floor(measuredWidth)));
-    gsi.renderButton(slot, {
-      theme: 'outline',
-      size: 'large',
-      type: 'standard',
-      shape: 'pill',
-      text: 'continue_with',
-      logo_alignment: 'left',
-      locale: 'es',
-      width: btnWidth
-    });
+    const measuredWidth = slot.getBoundingClientRect?.().width || slot.clientWidth || 260;
+    // Dejar 20px de margen porque Google GSI suma -10px de margen lateral al iframe interno
+    const btnWidth = Math.max(200, Math.min(256, Math.floor(measuredWidth - 20)));
+    const renderBtn = () => {
+      gsi.renderButton(slot, {
+        theme: 'outline',
+        size: 'large',
+        type: 'standard',
+        shape: 'rectangular',
+        text: 'continue_with',
+        logo_alignment: 'left',
+        locale: 'es',
+        width: btnWidth
+      });
+    };
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(renderBtn);
+    } else {
+      renderBtn();
+    }
   }
 
   async _handleGoogleCredential(response) {

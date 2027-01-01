@@ -2796,9 +2796,10 @@ button.filter-cat-btn.active,
   overflow: visible;
 }
 
-.google-signin-slot > div,
-.google-signin-slot iframe {
-  max-width: 100% !important;
+.google-signin-slot > div {
+  display: flex;
+  justify-content: center;
+  overflow: visible !important;
 }
 
 .auth-loading-text,
