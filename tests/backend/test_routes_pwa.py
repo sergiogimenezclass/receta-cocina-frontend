@@ -1,3 +1,4 @@
+from datetime import datetime
 import json
 import pytest
 from fastapi.testclient import TestClient
@@ -18,6 +19,7 @@ def test_root_serves_landing_page(client):
     assert "data-install-pwa" in res.text
     assert "window.location.replace('/app')" in res.text
     assert 'href="/app"' in res.text
+    assert f'<span data-current-year>{datetime.now().year}</span>' in res.text
 
 def test_app_route_serves_pwa_shell(client):
     for route in ("/app", "/app/"):
@@ -26,6 +28,7 @@ def test_app_route_serves_pwa_shell(client):
         assert '<base href="/">' in res.text
         assert 'id="assembler"' in res.text
         assert 'id="auth-container"' in res.text
+        assert f'<span data-current-year>{datetime.now().year}</span>' in res.text
 
 def test_manifest_targets_app_only(client):
     res = client.get("/manifest.webmanifest")

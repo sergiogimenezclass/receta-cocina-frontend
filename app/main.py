@@ -1,8 +1,10 @@
 import os
+import re
 from contextlib import asynccontextmanager
+from datetime import datetime
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from app.api import api_router
 from app.core.config import settings
@@ -34,11 +36,25 @@ app.add_middleware(
 # Rutas de la API REST
 app.include_router(api_router, prefix="/api")
 
+_YEAR_SPAN_RE = re.compile(r'<span data-current-year>[^<]*</span>')
+
+def _render_html_with_server_year(file_path: str) -> HTMLResponse:
+    with open(file_path, "r", encoding="utf-8") as f:
+        html = f.read()
+    current_year = str(datetime.now().year)
+    html = _YEAR_SPAN_RE.sub(f'<span data-current-year>{current_year}</span>', html)
+    return HTMLResponse(content=html, media_type="text/html")
+
+# Landing page en raíz con año dinámico del servidor
+@app.get("/", include_in_schema=False)
+def landing_page():
+    return _render_html_with_server_year("index.html")
+
 # Ruta dedicada de la PWA (sin landing)
 @app.get("/app", include_in_schema=False)
 @app.get("/app/", include_in_schema=False)
 def pwa_app():
-    return FileResponse("app.html", media_type="text/html")
+    return _render_html_with_server_year("app.html")
 
 # Página pública de política de privacidad (requerida por Google OAuth)
 @app.get("/privacidad", include_in_schema=False)
